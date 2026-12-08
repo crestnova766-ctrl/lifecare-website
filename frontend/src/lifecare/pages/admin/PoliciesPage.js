@@ -243,7 +243,7 @@ export default function PoliciesPage() {
           )}
         </>
       ) : !policiesReq.error ? (
-        <EmptyState title="No policy found" message="The standard rules have not been set up yet. Ask the system owner to load the demo data." />
+        <EmptyState title="No policy found" message="The standard rules have not been set up yet. Ask the system owner to load the starting data." />
       ) : null}
 
       <OverrideDialog

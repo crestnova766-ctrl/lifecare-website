@@ -105,8 +105,8 @@ export default function EmailDeliveryPanel({ delivery, onSent }) {
             </Box>
             <Alert severity={isSmtp ? "success" : "info"} variant="outlined" sx={{ mt: 2.5, borderRadius: tokens.radiusSm }}>
               {isSmtp
-                ? "Staff emails go out through the mail server above. Messages to patients are still never really sent."
-                : "Emails are only saved in the Email log. Nothing is sent, so this is safe for demos. Messages to patients are never really sent."}
+                ? "Staff emails go out through the mail server above. Messages to patients are never sent."
+                : "Emails are only saved in the Email log and nothing is sent. Messages to patients are never sent."}
             </Alert>
           </CardContent>
         </Card>
@@ -126,7 +126,7 @@ export default function EmailDeliveryPanel({ delivery, onSent }) {
                 it holds the mail password.
               </li>
               <li>
-                Demo accounts use <code>@lifecare.test</code> addresses, which cannot receive mail. Set
+                Test accounts use <code>@lifecare.test</code> addresses, which cannot receive mail. Set
                 <code> EMAIL_REDIRECT_TO</code> to your own inbox to see every staff email there.
               </li>
               <li>

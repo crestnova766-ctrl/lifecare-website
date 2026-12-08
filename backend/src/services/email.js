@@ -90,7 +90,7 @@ export function renderEmail({ heading, greeting, paragraphs = [], details = [], 
     note ? "" : null,
     note,
     "",
-    "-- LifeCare (demo environment, fictional data only). This is an automated message.",
+    "-- LifeCare. This is an automated message, please do not reply.",
   ].filter((l) => l !== null).join("\n");
 
   const detailRows = details.map(([k, v]) => `
@@ -112,7 +112,7 @@ export function renderEmail({ heading, greeting, paragraphs = [], details = [], 
           <p style="margin:0 0 12px;font-size:12px;color:#6B7280;word-break:break-all">Or open: ${esc(url)}</p>` : ""}
           ${note ? `<p style="margin:12px 0;font-size:12px;color:#6B7280;line-height:1.5">${esc(note)}</p>` : ""}
         </td></tr>
-        <tr><td style="padding:16px 28px 24px;font-size:11px;color:#9CA3AF">LifeCare - demo environment, fictional data only. Automated message, please do not reply.</td></tr>
+        <tr><td style="padding:16px 28px 24px;font-size:11px;color:#9CA3AF">LifeCare. This is an automated message, please do not reply.</td></tr>
       </table>
     </td></tr>
   </table></body></html>`;
@@ -147,14 +147,14 @@ export async function enqueueEmail({ to, toUserId = null, patientId = null, audi
     transport: cfg.transport, status: "queued", attempts: 0,
   };
   if (!deliverableAudience(audience)) {
-    Object.assign(doc, { status: "simulated", transport: "none", statusReason: "Message to a patient: demo only, never sent" });
+    Object.assign(doc, { status: "simulated", transport: "none", statusReason: "Message to a patient: saved, not sent" });
   } else if (!address) {
     Object.assign(doc, { status: "skipped", transport: "none", statusReason: "No email address on file" });
   } else if (cfg.transport !== "smtp") {
     Object.assign(doc, { status: "logged", statusReason: "Practice mode: saved in the Email log, not sent" });
     if (sensitive && env.nodeEnv === "production") Object.assign(doc, redactLinks(doc));
   } else if (isReservedAddress(address) && !cfg.redirectTo) {
-    Object.assign(doc, { status: "skipped", statusReason: "Demo address (reserved domain). Set EMAIL_REDIRECT_TO to deliver demo emails to one inbox." });
+    Object.assign(doc, { status: "skipped", statusReason: "Test address (reserved domain). Set EMAIL_REDIRECT_TO to deliver test emails to one inbox." });
     if (sensitive && env.nodeEnv === "production") Object.assign(doc, redactLinks(doc));
   } else {
     doc.nextAttemptAt = new Date();
@@ -168,7 +168,7 @@ export async function enqueueEmail({ to, toUserId = null, patientId = null, audi
 export async function deliverEmail(msg) {
   const cfg = emailConfig();
   if (!deliverableAudience(msg.audience)) {
-    await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "simulated", transport: "none", statusReason: "Message to a patient: demo only, never sent" }, $unset: { lockedAt: 1 } });
+    await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "simulated", transport: "none", statusReason: "Message to a patient: saved, not sent" }, $unset: { lockedAt: 1 } });
     return "simulated";
   }
   if (cfg.transport !== "smtp") {
@@ -177,7 +177,7 @@ export async function deliverEmail(msg) {
   }
   const redirect = cfg.redirectTo || null;
   if (!redirect && isReservedAddress(msg.to)) {
-    await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "skipped", statusReason: "Demo address (reserved domain). Set EMAIL_REDIRECT_TO to deliver demo emails to one inbox." }, $unset: { lockedAt: 1 } });
+    await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "skipped", statusReason: "Test address (reserved domain). Set EMAIL_REDIRECT_TO to deliver test emails to one inbox." }, $unset: { lockedAt: 1 } });
     return "skipped";
   }
   const deliveredTo = redirect || msg.to;

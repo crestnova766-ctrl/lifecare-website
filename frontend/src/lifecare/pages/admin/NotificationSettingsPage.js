@@ -85,7 +85,7 @@ export default function NotificationSettingsPage() {
 
       {tab === "delivery" && data ? (
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2 }}>
-          Messages to patients (booking confirmations and reminders) are never really sent in this demo. They are saved in the Email log.
+          Messages to patients (booking confirmations and reminders) are saved in the Email log.
         </Typography>
       ) : null}
     </Box>

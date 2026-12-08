@@ -557,7 +557,7 @@ export default function AppShell() {
         <Box component="footer" sx={{ px: { xs: 2, md: 3.5 }, py: 2.5 }}>
           <Stack direction="row" sx={{ maxWidth: 1520, mx: "auto", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
             <Typography variant="caption" color="text.secondary">
-              LifeCare - Demo environment - fictional data only. Not for clinical use.
+              © {new Date().getFullYear()} LifeCare
             </Typography>
           </Stack>
         </Box>

@@ -15,7 +15,7 @@ import useAsync from "../../hooks/useAsync";
 import { PageHeader, EmptyState, ErrorAlert, LoadingBlock, AppointmentTable } from "../../components";
 import { fmtDateTime } from "../../utils/format";
 import { CHANNEL_LABELS } from "../../components/appointments/apptUtils";
-import { FICTIONAL_NOTICE, PatientFormDialog } from "./components/PatientForm";
+import { PatientFormDialog } from "./components/PatientForm";
 import { CardTitle, ColorTile, MiniStat, darkPillSx, lightPillSx, softPaperSx, ui } from "../reception/components/frontdeskUi";
 
 function Field({ label, children }) {
@@ -79,7 +79,7 @@ export default function PatientDetailPage() {
     <Box>
       <PageHeader
         title={`${patient.refCode} - ${patient.alias}`}
-        subtitle={FICTIONAL_NOTICE}
+        subtitle="Contact details, reminder choice and appointments"
         actions={
           <>
             <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/patients")}>
@@ -114,8 +114,8 @@ export default function PatientDetailPage() {
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2 }}>
             <Field label="Patient number">{patient.refCode}</Field>
             <Field label="Name">{patient.alias}</Field>
-            <Field label="Email (demo)">{patient.simEmail}</Field>
-            <Field label="Phone (demo)">{patient.simPhone}</Field>
+            <Field label="Email">{patient.simEmail}</Field>
+            <Field label="Phone">{patient.simPhone}</Field>
             <Field label="Reminders by">{CHANNEL_LABELS[patient.preferredChannel] || patient.preferredChannel}</Field>
             <Field label="Reminders">
               <Chip

@@ -30,7 +30,7 @@ export const POLICY_FIELDS = [
   },
   {
     key: "reminderOffsetsHours", label: "Reminder times", unit: "hours before", min: 1, max: 168, list: true,
-    help: "How many hours before each appointment a reminder goes out. Choose 1 to 3 different times, each 1-168 hours. Demo: no real messages are sent.",
+    help: "How many hours before each appointment a reminder goes out. Choose 1 to 3 different times, each 1-168 hours.",
   },
 ];
 

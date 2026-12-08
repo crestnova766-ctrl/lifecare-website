@@ -180,9 +180,6 @@ export default function LoginPage() {
             ))}
           </Stack>
         </Box>
-        <Typography variant="caption" sx={{ color: brand.inkSoft }}>
-          Staff-facing demo. Fictional patients only - no clinical data.
-        </Typography>
       </Box>
 
       <Box
@@ -328,9 +325,6 @@ export default function LoginPage() {
               </Link>
             </Typography>
           )}
-          <Typography variant="caption" color="text.secondary" component="p" sx={{ textAlign: "center", mt: 2 }}>
-            Demo environment - fictional data only.
-          </Typography>
         </Box>
       </Box>
     </Box>

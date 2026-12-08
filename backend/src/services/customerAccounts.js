@@ -38,7 +38,7 @@ export async function verifyGoogleCredential(credential, nonce) {
   if (!claims?.sub || !claims?.email) throw new HttpError(401, "GOOGLE_INVALID", "Google sign-in could not be verified.");
   if (!claims.emailVerified) throw new HttpError(403, "GOOGLE_EMAIL_UNVERIFIED", "Your Google email address is not verified by Google.");
   const email = String(claims.email).toLowerCase();
-  if (!isAllowedEmail(email)) throw new HttpError(403, "NOT_INVITED", "This portal is in a closed demo. Your email is not on the list.");
+  if (!isAllowedEmail(email)) throw new HttpError(403, "NOT_INVITED", "This portal is invite-only at the moment, and your email is not on the list.");
   return { ...claims, email };
 }
 

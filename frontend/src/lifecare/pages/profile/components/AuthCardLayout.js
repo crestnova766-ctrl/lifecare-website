@@ -34,9 +34,6 @@ export default function AuthCardLayout({ title, subtitle, children }) {
         <Typography component="p" sx={{ color: brand.ink, maxWidth: 460, fontSize: "2.1rem", fontWeight: 400, lineHeight: 1.25, letterSpacing: "-0.02em" }}>
           Secure staff access for every clinic.
         </Typography>
-        <Typography variant="caption" sx={{ color: brand.inkSoft }}>
-          Staff-facing demo. Fictional patients only - no clinical data.
-        </Typography>
       </Box>
 
       <Box component="main" sx={{ display: "flex", alignItems: "center", justifyContent: "center", p: { xs: 2, sm: 4 } }}>

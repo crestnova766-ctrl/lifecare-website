@@ -45,17 +45,17 @@ export const NOTIFICATION_EVENTS = Object.freeze([
   // Appointments
   {
     event: "appointment.booked", group: "Appointments", label: "Appointment booked",
-    description: "A new appointment with the provider. The patient gets a demo confirmation (not really sent).",
+    description: "A new appointment with the provider. The patient confirmation is saved in the Email log.",
     defaults: { Provider: on(true, true), ClinicManager: on(false, false), Receptionist: on(false, false) },
   },
   {
     event: "appointment.rescheduled", group: "Appointments", label: "Appointment rescheduled",
-    description: "An appointment moved to a new time or provider. The patient gets a demo update (not really sent).",
+    description: "An appointment moved to a new time or provider. The patient update is saved in the Email log.",
     defaults: { Provider: on(true, true), ClinicManager: on(false, false), Receptionist: on(false, false) },
   },
   {
     event: "appointment.cancelled", group: "Appointments", label: "Appointment cancelled",
-    description: "Cancellations and late cancellations. The patient gets a demo notice (not really sent).",
+    description: "Cancellations and late cancellations. The patient notice is saved in the Email log.",
     defaults: { Provider: on(true, true), ClinicManager: on(true, false), Receptionist: on(false, false) },
   },
   {

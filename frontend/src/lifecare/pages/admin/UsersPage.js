@@ -50,7 +50,7 @@ function welcomeToast(saved, meta) {
     case "queued":
       return { message: `${created} Welcome email queued for ${saved?.email || name}.` };
     case "skipped":
-      return { message: `${created} Welcome email skipped: demo address domain. Give ${name} the sign-in details yourself.`, severity: "warning" };
+      return { message: `${created} Welcome email skipped: test address. Give ${name} the sign-in details yourself.`, severity: "warning" };
     case "failed":
       return { message: `${created} The welcome email could not be sent. Check Notifications > Email log.`, severity: "warning" };
     default:

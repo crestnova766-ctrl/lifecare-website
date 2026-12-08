@@ -306,7 +306,7 @@ export default function BookAppointmentPage() {
               <SummaryRow label="Service" value={booked.service?.name} />
             </Box>
             <Alert severity="info" variant="outlined">
-              Reminders are scheduled using the clinic's reminder settings. This is a demo, so no real messages are sent.
+              Reminders are scheduled using the clinic's reminder settings.
             </Alert>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
               <Button sx={darkPillSx} component={RouterLink} to={`/appointments/${booked._id}`}>

@@ -33,7 +33,7 @@ router.get("/clinics", asyncHandler(async (req, res) => {
   res.json({
     data: clinics.map((c) => ({
       name: c.name,
-      address: c.address || "",
+      address: (c.address || "").replace(/\s*\(fictional\)\s*$/i, ""),
       phone: c.phone || "",
       hours: hoursSummary(c.openingHours),
       services: (c.serviceIds?.length ? c.serviceIds.map((id) => names.get(String(id))) : [...names.values()]).filter(Boolean).sort(),

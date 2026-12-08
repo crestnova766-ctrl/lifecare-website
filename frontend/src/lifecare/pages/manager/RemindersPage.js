@@ -14,7 +14,6 @@ import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import TablePagination from "@mui/material/TablePagination";
 import TextField from "@mui/material/TextField";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import api from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
@@ -96,13 +95,9 @@ export default function RemindersPage() {
         }
       />
 
-      <Alert severity="success" icon={<InfoOutlinedIcon />} variant="outlined" sx={{ mb: 2 }}>
-        Demo mode: reminders are recorded here, but no real email or SMS is sent.
-      </Alert>
-
       {runResult && (
         <Alert severity="success" onClose={() => setRunResult(null)} sx={{ mb: 2 }}>
-          Processed {plural(runResult.processed || 0, "due reminder")}: {runResult.sent || 0} sent (demo),{" "}
+          Processed {plural(runResult.processed || 0, "due reminder")}: {runResult.sent || 0} sent,{" "}
           {runResult.failed || 0} failed.
         </Alert>
       )}

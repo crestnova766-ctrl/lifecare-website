@@ -106,7 +106,7 @@ export const STATUS_LABELS = {
   no_show: "No-show",
   rescheduled: "Rescheduled",
   queued: "Queued",
-  sent_simulated: "Sent (demo)",
+  sent_simulated: "Sent",
   failed: "Failed",
   success: "Success",
   denied: "Denied",
@@ -126,7 +126,7 @@ export function statusLabel(status) {
 // Plain wording for a reminder failure reason (older records say "Simulated delivery failure (...)").
 export function reminderProblemLabel(reason) {
   if (!reason) return "";
-  if (/^simulated delivery failure/i.test(reason)) return "Could not be delivered (demo failure)";
+  if (/^simulated delivery failure/i.test(reason)) return "Could not be delivered";
   if (/^appointment (is )?no longer active/i.test(reason)) return "Appointment was cancelled or moved";
   return reason;
 }

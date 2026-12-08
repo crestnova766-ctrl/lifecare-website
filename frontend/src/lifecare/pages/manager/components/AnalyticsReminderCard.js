@@ -63,7 +63,7 @@ export default function AnalyticsReminderCard({ split }) {
         </Typography>
       )}
       <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-        This shows what happened in the chosen period. It does not prove that reminders caused the difference (and in this demo reminders are not really sent).
+        This shows what happened in the chosen period. It does not prove that reminders caused the difference.
       </Typography>
     </Paper>
   );

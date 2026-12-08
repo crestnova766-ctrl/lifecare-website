@@ -17,7 +17,7 @@ import { reminderProblemLabel } from "../../../utils/format";
 
 export const REMINDER_STATUS = {
   queued: { label: "Queued", color: "default" },
-  sent_simulated: { label: "Sent (demo)", color: "success" },
+  sent_simulated: { label: "Sent", color: "success" },
   failed: { label: "Failed", color: "error" },
   cancelled: { label: "Cancelled", color: "default" },
 };

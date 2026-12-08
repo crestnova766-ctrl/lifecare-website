@@ -133,7 +133,7 @@ export default function EmailLogPanel({ events = [], refreshKey = 0 }) {
           slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
           <MenuItem value="">Staff and patients</MenuItem>
           <MenuItem value="staff">Staff</MenuItem>
-          <MenuItem value="patient">Patients (demo only)</MenuItem>
+          <MenuItem value="patient">Patients</MenuItem>
         </TextField>
         <TextField select size="small" label="Event" value={event} onChange={(e) => setEvent(e.target.value)} sx={filterSx}
           slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
@@ -196,7 +196,7 @@ export default function EmailLogPanel({ events = [], refreshKey = 0 }) {
                             <Chip size="small" color={meta.color} label={meta.label} sx={{ borderRadius: tokens.pill }} />
                           </Tooltip>
                           {r.audience === "patient" ? (
-                            <Chip size="small" variant="outlined" color="secondary" label="Demo only, never sent" sx={{ borderRadius: tokens.pill }} />
+                            <Chip size="small" variant="outlined" color="secondary" label="Not sent" sx={{ borderRadius: tokens.pill }} />
                           ) : null}
                         </Stack>
                       </TableCell>

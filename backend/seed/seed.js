@@ -74,13 +74,13 @@ const SERVICES = [
 // coverage = share of eligible appointments that got a (simulated) reminder in the current month; older months
 // trend lower, so the no-show rate improves over the year as coverage grows.
 const CLINICS = [
-  { code: "CL-HV", name: "Hillview Clinic", address: "12 Hillview Road, Northside (fictional)", phone: "+880-1000-900001",
+  { code: "CL-HV", name: "Hillview Clinic", address: "12 Hillview Road, Northside", phone: "+880-1000-900001",
     days: [1, 2, 3, 4, 5, 6], open: "09:00", close: "17:00", services: ["SV-GP", "SV-PH", "SV-VX", "SV-CC", "SV-MH"],
     coverage: 0.8, demand: 1.0, delayMax: 20 },
-  { code: "CL-NG", name: "Northgate Clinic", address: "4 Northgate Avenue, Central (fictional)", phone: "+880-1000-900002",
+  { code: "CL-NG", name: "Northgate Clinic", address: "4 Northgate Avenue, Central", phone: "+880-1000-900002",
     days: [1, 2, 3, 4, 5], open: "08:00", close: "17:00", services: ["SV-GP", "SV-PH", "SV-CC", "SV-MH"],
     coverage: 0.66, demand: 1.05, delayMax: 22 },
-  { code: "CL-RS", name: "Riverside Clinic", address: "88 Riverside Lane, Southbank (fictional)", phone: "+880-1000-900003",
+  { code: "CL-RS", name: "Riverside Clinic", address: "88 Riverside Lane, Southbank", phone: "+880-1000-900003",
     days: [1, 2, 3, 4, 5], open: "08:30", close: "18:00", services: ["SV-GP", "SV-PH", "SV-VX", "SV-CC"],
     coverage: 0.52, demand: 0.92, delayMax: 32 },
 ];

@@ -175,7 +175,7 @@ export default function BookingDialog({ open, onClose, onBooked, clinicId, provi
       <DialogContent dividers>
         <Stack spacing={2}>
           <PatientPicker value={patient} onChange={setPatient} autoFocus={!patientProp}
-            error={Boolean(errs.patientId)} helperText={errs.patientId || "Fictional patient references only."} />
+            error={Boolean(errs.patientId)} helperText={errs.patientId || "Search by patient number or name."} />
           <TextField
             select
             required

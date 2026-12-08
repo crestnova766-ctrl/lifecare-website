@@ -213,7 +213,7 @@ export default function ClinicSetupPolicy({ clinicId, clinicName, policies, onSa
             <>
               <strong>Standard: {CHANNEL_LABEL[global.defaultReminderChannel] || "-"}.</strong>{" "}
               {err("defaultReminderChannel") ||
-                "Used for patients who have not chosen email or SMS. Demo: no real messages are sent."}
+                "Used for patients who have not chosen email or SMS."}
             </>
           }
           slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}

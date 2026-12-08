@@ -15,7 +15,7 @@ import { useTheme } from "@mui/material/styles";
 import api from "../../../api/client";
 import { CHANNEL_LABELS, apptErrorMessage, fieldErrors, idOf, listOf } from "../../../components/appointments/apptUtils";
 
-export const FICTIONAL_NOTICE = "Demo data only: use made-up patients. Never enter real people or medical details.";
+export const FICTIONAL_NOTICE = "Never enter medical details here.";
 
 const emptyForm = {
   refCode: "",
@@ -115,7 +115,6 @@ export default function PatientForm({ patient, onSaved, onCancel, submitLabel, d
   return (
     <Box component="form" onSubmit={submit} noValidate>
       <Stack spacing={2}>
-        <Alert severity="info">{FICTIONAL_NOTICE}</Alert>
         {error && (!Object.keys(errs).length || error.status) && (
           <Alert severity="error">{apptErrorMessage(error, "Could not save the patient.")}</Alert>
         )}
@@ -143,21 +142,21 @@ export default function PatientForm({ patient, onSaved, onCancel, submitLabel, d
         </Stack>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <TextField
-            label="Email (demo)"
+            label="Email"
             type="email"
             value={form.simEmail}
             onChange={set("simEmail")}
             placeholder="heron@example.test"
-            helperText={errs.simEmail || "Demo only: nothing is sent"}
+            helperText={errs.simEmail || "Used for appointment reminders"}
             error={Boolean(errs.simEmail)}
             sx={{ flex: 1 }}
           />
           <TextField
-            label="Phone (demo)"
+            label="Phone"
             value={form.simPhone}
             onChange={set("simPhone")}
             placeholder="+00 0000 0000"
-            helperText={errs.simPhone || "Demo only: nothing is sent"}
+            helperText={errs.simPhone || "Used for SMS reminders"}
             error={Boolean(errs.simPhone)}
             sx={{ flex: 1 }}
           />

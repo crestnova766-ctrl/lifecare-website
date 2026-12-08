@@ -8,8 +8,8 @@ export const EMAIL_STATUS = {
   sent: { label: "Sent", color: "success", help: "Accepted by the mail server." },
   failed: { label: "Failed", color: "error", help: "Delivery failed. You can retry it." },
   logged: { label: "Saved, not sent", color: "default", help: "Practice mode: saved here, not emailed." },
-  simulated: { label: "Demo only", color: "secondary", help: "Message to a patient: never really sent." },
-  skipped: { label: "Skipped", color: "warning", help: "Not sent: demo address or no address." },
+  simulated: { label: "Not sent", color: "secondary", help: "Message to a patient: saved here, not sent." },
+  skipped: { label: "Skipped", color: "warning", help: "Not sent: test address or no address." },
 };
 export const EMAIL_STATUS_KEYS = Object.keys(EMAIL_STATUS);
 
@@ -31,7 +31,7 @@ export const ENV_EXAMPLE = [
   "SMTP_USER=you@example.com",
   "SMTP_PASS=your-app-password",
   'EMAIL_FROM="LifeCare <you@example.com>"',
-  "# Optional: send every staff email to one inbox (useful with demo accounts)",
+  "# Optional: send every staff email to one inbox (useful with test accounts)",
   "EMAIL_REDIRECT_TO=you@example.com",
 ].join("\n");
 

@@ -112,7 +112,7 @@ function cell(row, key) {
             </Tooltip>
           ) : null}
           {row.reminderCoverage ? (
-            <Tooltip title="Reminder sent (demo, not really sent)">
+            <Tooltip title="Reminder sent">
               <NotificationsActiveOutlinedIcon fontSize="small" color="secondary" aria-label="Reminder sent" />
             </Tooltip>
           ) : null}

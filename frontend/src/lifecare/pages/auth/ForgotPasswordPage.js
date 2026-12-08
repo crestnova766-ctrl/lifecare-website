@@ -61,10 +61,10 @@ export default function ForgotPasswordPage() {
           </Alert>
           {devPath && (
             <Alert severity="info">
-              <AlertTitle>Simulated email</AlertTitle>
-              No real email is sent in this environment.{" "}
+              <AlertTitle>Email preview</AlertTitle>
+              Email sending is not set up, so open the link here.{" "}
               <Link component={RouterLink} to={devPath} sx={{ fontWeight: 600 }}>
-                Simulated email - open reset link
+                Open reset link
               </Link>
             </Alert>
           )}

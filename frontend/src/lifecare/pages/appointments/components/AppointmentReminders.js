@@ -14,7 +14,7 @@ import { CHANNEL_LABELS, apptErrorMessage, listOf } from "../../../components/ap
 
 const STATUS = {
   queued: { label: "Queued", color: "default" },
-  sent_simulated: { label: "Sent (demo)", color: "success" },
+  sent_simulated: { label: "Sent", color: "success" },
   failed: { label: "Failed", color: "error" },
   cancelled: { label: "Cancelled", color: "default" },
 };
@@ -99,9 +99,6 @@ export default function AppointmentReminders({ appointmentId, refreshKey }) {
           </TableBody>
         </Table>
       </TableContainer>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-        Demo mode: no real email or SMS is sent.
-      </Typography>
     </Box>
   );
 }

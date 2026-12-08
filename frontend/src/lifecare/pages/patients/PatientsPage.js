@@ -7,7 +7,6 @@ import InputAdornment from "@mui/material/InputAdornment";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import Alert from "@mui/material/Alert";
 import Chip from "@mui/material/Chip";
 import Snackbar from "@mui/material/Snackbar";
 import Table from "@mui/material/Table";
@@ -26,7 +25,7 @@ import useAsync from "../../hooks/useAsync";
 import { useAuth } from "../../auth/AuthContext";
 import { PageHeader, EmptyState, ErrorAlert, LoadingBlock } from "../../components";
 import { CHANNEL_LABELS } from "../../components/appointments/apptUtils";
-import { FICTIONAL_NOTICE, PatientFormDialog } from "./components/PatientForm";
+import { PatientFormDialog } from "./components/PatientForm";
 import { darkPillSx, pillFieldSx, softPaperSx } from "../reception/components/frontdeskUi";
 
 const hideXs = { display: { xs: "none", md: "table-cell" } };
@@ -70,16 +69,13 @@ export default function PatientsPage() {
     <Box>
       <PageHeader
         title="Patients"
-        subtitle="Demo patients you can book and send reminders to"
+        subtitle="Patients you can book and send reminders to"
         actions={
           <Button startIcon={<AddIcon />} sx={darkPillSx} onClick={() => setDialog({ patient: null })}>
             New patient
           </Button>
         }
       />
-      <Alert severity="info" sx={{ mb: 3, borderRadius: "16px" }}>
-        {FICTIONAL_NOTICE}
-      </Alert>
       <Paper elevation={0} sx={softPaperSx}>
         <Box sx={{ px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 2.75 }, pb: 2 }}>
           <TextField
@@ -126,7 +122,7 @@ export default function PatientsPage() {
                   <TableRow>
                     <TableCell>Ref code</TableCell>
                     <TableCell>Alias</TableCell>
-                    <TableCell sx={hideXs}>Contact (demo)</TableCell>
+                    <TableCell sx={hideXs}>Contact</TableCell>
                     <TableCell sx={hideXs}>Reminders by</TableCell>
                     <TableCell sx={hideXs}>Reminders</TableCell>
                     <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>Home clinic</TableCell>

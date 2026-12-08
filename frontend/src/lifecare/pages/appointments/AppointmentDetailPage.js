@@ -252,7 +252,7 @@ export default function AppointmentDetailPage() {
               {appt.bookedAt ? `${fmtDateTime(appt.bookedAt)} (${leadTimeLabel(appt.bookedAt, appt.startAt) === "Same day" ? "same day" : `${leadTimeLabel(appt.bookedAt, appt.startAt)} ahead`})` : "-"}
             </Field>
             <Field label="Reminder">
-              {appt.reminderCoverage ? "Sent (demo)" : "Not sent yet"}
+              {appt.reminderCoverage ? "Sent" : "Not sent yet"}
             </Field>
             <Field label="Arrived">{appt.arrivedAt ? fmtDateTime(appt.arrivedAt) : "-"}</Field>
             <Field label="Seen">

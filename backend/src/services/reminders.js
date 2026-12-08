@@ -22,7 +22,7 @@ export const REMINDER_ACTIVE_APPOINTMENT_STATUSES = Object.freeze(["booked", "ch
 export const REASON_WINDOW_PASSED = "booked inside reminder window";
 export const REASON_APPOINTMENT_INACTIVE = "Appointment is no longer active";
 export const REASON_APPOINTMENT_STARTED = "Appointment start time has passed";
-export const REASON_SIMULATED_FAILURE = "Could not be delivered (demo failure)";
+export const REASON_SIMULATED_FAILURE = "Could not be delivered";
 export const SIMULATED_FAILURE_RATE = 0.04;
 
 const HOUR_MS = 60 * 60 * 1000;

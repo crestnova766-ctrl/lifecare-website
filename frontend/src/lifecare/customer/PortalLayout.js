@@ -31,7 +31,7 @@ export default function PortalLayout({ children, maxWidth = "sm" }) {
         {children}
       </Container>
       <Typography variant="caption" sx={{ color: brand.inkSoft, textAlign: "center", pb: 2.5 }}>
-        LifeCare demo - no medical information is collected or stored.
+        © {new Date().getFullYear()} LifeCare
       </Typography>
     </Box>
   );

@@ -16,7 +16,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import PersonAddAlt1Icon from "@mui/icons-material/PersonAddAlt1";
 import api from "../../../api/client";
 import { CHANNEL_LABELS, apptErrorMessage, listOf } from "../../../components/appointments/apptUtils";
-import PatientForm, { FICTIONAL_NOTICE } from "../../patients/components/PatientForm";
+import PatientForm from "../../patients/components/PatientForm";
 import { insetPaperSx } from "./frontdeskUi";
 
 /**
@@ -87,7 +87,7 @@ export default function BookingPatientStep({ patient, onSelect, defaultClinicId 
     return (
       <Paper elevation={0} sx={{ ...insetPaperSx, p: 2 }}>
         <Typography variant="subtitle1" sx={{ mb: 2 }}>
-          Register new fictional patient
+          Register new patient
         </Typography>
         <PatientForm
           patient={null}
@@ -105,7 +105,6 @@ export default function BookingPatientStep({ patient, onSelect, defaultClinicId 
 
   return (
     <Stack spacing={2}>
-      <Alert severity="info">{FICTIONAL_NOTICE}</Alert>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "flex-start" }}>
         <TextField
           label="Search patients"
@@ -135,7 +134,7 @@ export default function BookingPatientStep({ patient, onSelect, defaultClinicId 
           onClick={() => setRegistering(true)}
           sx={{ whiteSpace: "nowrap", minHeight: 56, flexShrink: 0 }}
         >
-          Register new fictional patient
+          Register new patient
         </Button>
       </Stack>
       {error && <Alert severity="error">{apptErrorMessage(error, "Could not search patients.")}</Alert>}

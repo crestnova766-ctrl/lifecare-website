@@ -395,8 +395,7 @@ export default function HomePage() {
           </Stack>
           <Divider sx={{ my: 2.5 }} />
           <Typography variant="caption" sx={{ color: brand.inkSoft }}>
-            LifeCare demo. All patient and staff details are made up, and no medical information is stored. Not for real clinical use.
-            Photos are licensed stock images of models.
+            © {new Date().getFullYear()} LifeCare. Clinic appointments, made simple.
           </Typography>
         </Container>
       </Box>
