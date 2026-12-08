@@ -7,9 +7,9 @@ import { startJobs } from "./src/jobs/index.js";
 async function main() {
   console.log(`[api] LifeCare API starting (${env.nodeEnv})`);
   await connectDB(env.mongoUri);
-  const app = createApp({ clientUrl: env.clientUrl });
+  const app = createApp({ clientUrl: env.clientUrl, trustProxy: env.trustProxy, webDir: env.webDir });
   app.listen(env.port, () => {
-    console.log(`[api] listening on http://localhost:${env.port}/api/v1`);
+    console.log(`[api] listening on http://localhost:${env.port}/api/v1` + (env.webDir ? ` (also serving the web app from ${env.webDir})` : ""));
     if (env.enableJobs) startJobs();
   });
 }

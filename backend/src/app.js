@@ -1,4 +1,6 @@
 // LifeCare API application. FROZEN CONTRACT: only the supervisor edits mounts here.
+import fs from "fs";
+import path from "path";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -27,10 +29,14 @@ import auditRoutes from "./modules/audit/audit.routes.js";
 import unmetRoutes from "./modules/unmet/unmet.routes.js";
 import notificationsRoutes from "./modules/notifications/notifications.routes.js";
 
-export function createApp({ clientUrl = "http://localhost:5173" } = {}) {
+// Options:
+//   clientUrl  - extra allowed CORS origin (dev: the CRA server on :5173)
+//   trustProxy - Express "trust proxy" value; "loopback" locally, 1 behind one hosting proxy (Render)
+//   webDir     - folder of the built React app; when set, the API also serves the web app (one origin)
+export function createApp({ clientUrl = "http://localhost:5173", trustProxy = "loopback", webDir = null } = {}) {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", "loopback");
+  app.set("trust proxy", trustProxy);
   app.use(cors({ origin: [clientUrl, "http://localhost:5173", "http://127.0.0.1:5173"], credentials: true }));
   app.use(express.json({ limit: "200kb" }));
   app.use(cookieParser());
@@ -63,6 +69,19 @@ export function createApp({ clientUrl = "http://localhost:5173" } = {}) {
   v1.use("/notifications", notificationsRoutes);
 
   app.use("/api/v1", v1);
+
+  // Production: serve the built React app from the same origin, with a fallback to index.html
+  // for client-side routes (anything that is not /api/...).
+  const indexHtml = webDir ? path.join(webDir, "index.html") : null;
+  if (indexHtml && fs.existsSync(indexHtml)) {
+    app.use(express.static(webDir, { index: false, maxAge: "1h" }));
+    app.use((req, res, next) => {
+      if ((req.method !== "GET" && req.method !== "HEAD") || req.path.startsWith("/api/")) return next();
+      res.set("Cache-Control", "no-cache");
+      res.sendFile(indexHtml);
+    });
+  }
+
   app.use(notFound);
   app.use(errorHandler);
   return app;

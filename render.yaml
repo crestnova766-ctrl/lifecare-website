@@ -1,0 +1,32 @@
+# Render Blueprint for LifeCare: one web service that serves the API (/api/v1) and the built
+# React app on the same origin, so the httpOnly login cookie stays first-party.
+# Secrets are NOT stored here: set MONGO_URI (and CLIENT_URL) in the Render dashboard.
+services:
+  - type: web
+    name: lifecare
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: >-
+      cd frontend && npm ci --include=dev &&
+      CI=false GENERATE_SOURCEMAP=false npx react-scripts build &&
+      cd ../backend && npm ci --omit=dev
+    startCommand: cd backend && node server.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: WEB_DIR
+        value: ../frontend/build
+      - key: TRUST_PROXY
+        value: "1"
+      - key: EMAIL_TRANSPORT
+        value: outbox
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGO_URI
+        sync: false
+      - key: CLIENT_URL
+        sync: false

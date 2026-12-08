@@ -20,6 +20,10 @@ export const env = Object.freeze({
   mongoUri: process.env.MONGO_URI,
   jwtSecret: process.env.JWT_SECRET || (isTest ? "test-only-secret" : undefined),
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
+  // Hosting: number of proxies in front of the app (Render: 1). Default "loopback" for local use.
+  trustProxy: /^\d+$/.test(String(process.env.TRUST_PROXY || "")) ? Number(process.env.TRUST_PROXY) : (process.env.TRUST_PROXY || "loopback"),
+  // Hosting: built React app to serve from the API origin (relative paths resolve from backend/).
+  webDir: process.env.WEB_DIR ? path.resolve(here, "..", "..", process.env.WEB_DIR) : null,
   enableJobs: process.env.LIFECARE_ENABLE_JOBS !== "false" && !isTest,
   // Email delivery. "outbox" (default) stores every email in the email log and sends nothing.
   // "smtp" sends staff emails through SMTP_*. Patients are never emailed (simulated only).
