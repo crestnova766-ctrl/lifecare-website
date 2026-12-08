@@ -24,6 +24,7 @@ import {
   todayLocalYMD,
   tomorrowLocalYMD,
 } from "./apptUtils";
+import { NotifyPatientCheckbox } from "./EmailPatient";
 
 /**
  * Move an appointment to a new free slot (optionally another provider).
@@ -42,6 +43,7 @@ export default function RescheduleDialog({ open, appointment, onClose, onResched
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [selected, setSelected] = useState(null);
   const [reason, setReason] = useState("");
+  const [notifyPatient, setNotifyPatient] = useState(true);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -59,6 +61,7 @@ export default function RescheduleDialog({ open, appointment, onClose, onResched
     setProviderId("");
     setSelected(null);
     setReason(appt.needsReassignment ? appt.reassignmentReason || "" : "");
+    setNotifyPatient(true);
     setError(null);
   }, [open, apptId]);
 
@@ -115,6 +118,7 @@ export default function RescheduleDialog({ open, appointment, onClose, onResched
         startAt: selected.startAt,
         providerId: idOf(selected.providerId),
         ...(reason.trim() ? { reason: reason.trim() } : {}),
+        notifyPatient,
       });
       onRescheduled && onRescheduled(body?.data || body);
     } catch (e) {
@@ -189,6 +193,7 @@ export default function RescheduleDialog({ open, appointment, onClose, onResched
             helperText="Administrative only - no clinical information."
             slotProps={{ htmlInput: { maxLength: 200 } }}
           />
+          <NotifyPatientCheckbox checked={notifyPatient} onChange={setNotifyPatient} />
           {error && <Alert severity="error">{apptErrorMessage(error)}</Alert>}
         </Stack>
       </DialogContent>

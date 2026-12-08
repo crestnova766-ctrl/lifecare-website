@@ -13,6 +13,8 @@ import { logAudit, recordAppointmentEvent } from "../../utils/audit.js";
 import { APPOINTMENT_POPULATE, toAppointmentDTO } from "../../services/appointmentDto.js";
 import { cancelRemindersForAppointment } from "../../services/reminders.js";
 import { notifyNoShow } from "../../services/notificationEvents.js";
+import { sendPortalAppointmentEmail } from "../../services/customerEmails.js";
+import { maskEmail } from "../../services/customerAccounts.js";
 
 const router = Router();
 const frontDesk = authorize(...ROLE_GROUPS.frontDesk);
@@ -71,6 +73,7 @@ const reasonSchema = z.object({
 
 const attendSchema = z.object({
   overrideReason: z.string().trim().max(200, "Keep the reason under 200 characters").optional(),
+  notifyPatient: z.boolean().optional(), // send the patient a thank-you email (portal patients only); default no
 }).passthrough();
 
 // POST /:id/check-in  booked -> checked_in (early arrival allowed)
@@ -135,7 +138,34 @@ router.post("/:id/attend", frontDesk, validate(attendSchema), asyncHandler(async
   });
   // Any reminder still queued is pointless now.
   await cancelRemindersForAppointment(appt._id, { reason: "Appointment already attended" }).catch(() => {});
+  if (req.body.notifyPatient === true) {
+    await sendPortalAppointmentEmail({ appointmentId: appt._id, kind: "attended" }).catch((err) => console.error("[outcomes] thank-you email failed", err.message));
+  }
   await respondDTO(res, appt._id);
+}));
+
+// POST /:id/email-patient  Staff choose to email the patient about this appointment (portal patients only).
+// The email matches the current status: booked -> confirmation (or "moved" after a reschedule), attended -> thank you,
+// cancelled -> cancellation. Front desk within clinic scope; providers for their own appointments.
+const EMAIL_KIND = { booked: "booked", checked_in: "booked", attended: "attended", cancelled: "cancelled", late_cancelled: "cancelled" };
+router.post("/:id/email-patient", authorize(...ROLE_GROUPS.staff), asyncHandler(async (req, res) => {
+  const appt = await Appointment.findById(mongoose.isValidObjectId(req.params.id) ? req.params.id : null).lean();
+  if (!appt) throw notFoundError("Appointment");
+  if (req.user.role === "Provider") {
+    if (!req.user.providerId || String(req.user.providerId) !== String(appt.providerId)) {
+      await logAudit(req, { action: "access.denied", outcome: "denied", entityType: "Appointment", entityId: appt._id, clinicId: appt.clinicId, details: { reason: "not your appointment" } });
+      throw new HttpError(403, "FORBIDDEN", "You can only email patients about your own appointments");
+    }
+  } else {
+    await assertClinicAccess(req, appt.clinicId, { entityType: "Appointment", entityId: appt._id });
+  }
+  let kind = EMAIL_KIND[appt.status];
+  if (!kind) throw new HttpError(422, "NO_EMAIL_FOR_STATUS", "There is no patient email for this appointment's status.");
+  if (kind === "booked" && appt.rescheduledFromId) kind = "rescheduled";
+  const msg = await sendPortalAppointmentEmail({ appointmentId: appt._id, kind });
+  if (!msg) throw new HttpError(422, "NO_PORTAL_EMAIL", "This patient does not use the patient portal, so there is no email address to write to.");
+  await logAudit(req, { action: "appointment.email_patient", entityType: "Appointment", entityId: appt._id, clinicId: appt.clinicId, details: { refCode: appt.refCode, kind, status: msg.status } });
+  res.json({ data: { kind, sentTo: maskEmail(msg.to), status: msg.status } });
 }));
 
 // POST /:id/no-show {reason?}  booked only, and only once the scheduled start has passed

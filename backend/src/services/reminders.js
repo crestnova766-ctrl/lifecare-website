@@ -17,6 +17,7 @@ import crypto from "crypto";
 import { Appointment, Patient, Service, Clinic, Reminder } from "../models/index.js";
 import { getPolicy } from "./policy.js";
 import { notifyRemindersFailed } from "./notificationEvents.js";
+import { portalAccountsByPatient, sendPortalReminder } from "./customerEmails.js";
 
 export const REMINDER_ACTIVE_APPOINTMENT_STATUSES = Object.freeze(["booked", "checked_in"]);
 export const REASON_WINDOW_PASSED = "booked inside reminder window";
@@ -138,6 +139,8 @@ export async function processDueReminders(now = new Date(), { clinicIds = null, 
   const appts = await Appointment.find({ _id: { $in: [...new Set(due.map((r) => String(r.appointmentId)))] } }, "status startAt").lean();
   const failedByClinic = new Map();
   const apptById = new Map(appts.map((a) => [String(a._id), a]));
+  // Portal patients get a real reminder email; the made-up delivery failure only applies to simulated reminders.
+  const accounts = await portalAccountsByPatient([...new Set(due.map((r) => String(r.patientId)).filter(Boolean))]);
 
   for (const r of due) {
     const appt = apptById.get(String(r.appointmentId));
@@ -146,7 +149,7 @@ export async function processDueReminders(now = new Date(), { clinicIds = null, 
       set = { status: "cancelled", failureReason: REASON_APPOINTMENT_INACTIVE };
     } else if (new Date(appt.startAt) <= now) {
       set = { status: "cancelled", failureReason: REASON_APPOINTMENT_STARTED };
-    } else if (isSimulatedFailure(r._id, r.attempts || 0)) {
+    } else if (!accounts.has(String(r.patientId)) && isSimulatedFailure(r._id, r.attempts || 0)) {
       set = { status: "failed", failureReason: REASON_SIMULATED_FAILURE, attempts: (r.attempts || 0) + 1 };
     } else {
       set = { status: "sent_simulated", sentAt: now, attempts: (r.attempts || 0) + 1 };
@@ -159,6 +162,14 @@ export async function processDueReminders(now = new Date(), { clinicIds = null, 
     if (set.status === "sent_simulated") {
       result.sent += 1;
       await Appointment.updateOne({ _id: r.appointmentId, reminderCoverage: { $ne: true } }, { $set: { reminderCoverage: true } });
+      const account = accounts.get(String(r.patientId));
+      if (account) {
+        try {
+          await sendPortalReminder({ appointmentId: r.appointmentId, account, offsetHours: r.offsetHours });
+        } catch (err) {
+          console.error("[reminders] portal reminder email failed", String(r._id), err.message);
+        }
+      }
     } else if (set.status === "failed") {
       result.failed += 1;
       const k = String(r.clinicId);

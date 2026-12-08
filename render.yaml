@@ -18,6 +18,9 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
+      # Clinic hours, free slots and email times use the server clock: run it in the clinics' time zone.
+      - key: TZ
+        value: Asia/Dhaka
       - key: WEB_DIR
         value: ../frontend/build
       - key: TRUST_PROXY

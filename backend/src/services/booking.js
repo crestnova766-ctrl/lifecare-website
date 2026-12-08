@@ -201,7 +201,7 @@ export async function bookAppointment({ req, clinicId, providerId, serviceId, pa
   return loadAppointmentDTO(appt._id);
 }
 
-export async function rescheduleAppointment({ req, id, startAt, providerId, reason }) {
+export async function rescheduleAppointment({ req, id, startAt, providerId, reason, notifyPatient = true }) {
   const old = await loadForUpdate(req, id);
   if (old.status !== "booked") {
     throw invalidTransition(`Only booked appointments can be rescheduled (this one is ${old.status.replace("_", " ")}).`);
@@ -265,11 +265,11 @@ export async function rescheduleAppointment({ req, id, startAt, providerId, reas
       oldProviderId: String(old.providerId), newProviderId: String(newProviderId), reason,
     },
   });
-  notifyAppointment("appointment.rescheduled", fresh._id, req, { previousId: old._id });
+  notifyAppointment("appointment.rescheduled", fresh._id, req, { previousId: old._id, notifyPatient });
   return loadAppointmentDTO(fresh._id);
 }
 
-export async function cancelAppointment({ req, id, reasonCode, note }) {
+export async function cancelAppointment({ req, id, reasonCode, note, notifyPatient = true }) {
   const appt = await loadForUpdate(req, id);
   if (!["booked", "checked_in"].includes(appt.status)) {
     throw invalidTransition(`Only booked or checked-in appointments can be cancelled (this one is ${appt.status.replace("_", " ")}).`);
@@ -306,6 +306,6 @@ export async function cancelAppointment({ req, id, reasonCode, note }) {
     clinicId: appt.clinicId,
     details: { refCode: appt.refCode, status, reasonCode: code, late, hoursUntilStart: Math.round(hoursUntilStart * 10) / 10 },
   });
-  notifyAppointment("appointment.cancelled", appt._id, req, { late });
+  notifyAppointment("appointment.cancelled", appt._id, req, { late, notifyPatient });
   return loadAppointmentDTO(appt._id);
 }

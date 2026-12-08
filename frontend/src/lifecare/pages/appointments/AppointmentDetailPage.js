@@ -14,6 +14,7 @@ import EventRepeatIcon from "@mui/icons-material/EventRepeat";
 import api from "../../api/client";
 import useAsync from "../../hooks/useAsync";
 import { PageHeader, StatusChip, EmptyState, ErrorAlert, LoadingBlock } from "../../components";
+import EmailPatientButton from "../../components/appointments/EmailPatient";
 import { fmtDate, fmtDateTime, fmtTime, statusLabel } from "../../utils/format";
 import { OutcomeActions, RescheduleDialog } from "../../components/appointments";
 import { ACTIVE_FOR_CHANGE, leadTimeLabel, listOf } from "../../components/appointments/apptUtils";
@@ -157,6 +158,7 @@ export default function AppointmentDetailPage() {
         actions={
           <Stack direction="row" spacing={1.5} alignItems="center">
             <StatusChip status={appt.status} />
+            <EmailPatientButton appointment={appt} />
             <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
               Back
             </Button>

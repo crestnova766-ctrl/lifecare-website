@@ -49,11 +49,13 @@ const rescheduleSchema = z.object({
   startAt: z.coerce.date({ errorMap: () => ({ message: "Choose a valid start time" }) }),
   providerId: z.preprocess((v) => (v === "" || v === null ? undefined : v), objectId.optional()),
   reason: z.string().trim().max(200, "Reason is limited to 200 characters").optional(),
+  notifyPatient: z.boolean().optional(), // email the patient (portal patients only); default yes
 });
 
 const cancelSchema = z.object({
   reasonCode: z.string().trim().min(1, "Choose a cancellation reason").max(40),
   note: z.string().trim().max(200, "Note is limited to 200 characters").optional(),
+  notifyPatient: z.boolean().optional(), // email the patient (portal patients only); default yes
 });
 
 // "YYYY-MM-DD" = local day start; anything else parsed as a date-time.

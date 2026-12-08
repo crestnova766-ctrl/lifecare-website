@@ -18,6 +18,7 @@ import HowToRegRoundedIcon from "@mui/icons-material/HowToRegRounded";
 import TaskAltRoundedIcon from "@mui/icons-material/TaskAltRounded";
 import EventBusyRoundedIcon from "@mui/icons-material/EventBusyRounded";
 import api from "../../api/client";
+import EmailPatientButton from "../../components/appointments/EmailPatient";
 import { EmptyState, ErrorAlert, KpiCard, LoadingBlock, PageHeader, StatusChip } from "../../components";
 import {
   addDays,
@@ -98,6 +99,7 @@ function AppointmentRow({ appt }) {
       <Typography variant="caption" color="text.secondary" sx={{ minWidth: 88 }}>
         {appt.arrivedAt ? `Arrived ${hhmm(appt.arrivedAt)}` : ""}
       </Typography>
+      <EmailPatientButton appointment={appt} icon />
     </Box>
   );
 }

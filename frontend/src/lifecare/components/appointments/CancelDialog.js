@@ -14,6 +14,7 @@ import { useTheme } from "@mui/material/styles";
 import api from "../../api/client";
 import { fmtDate } from "../../utils/format";
 import { apptErrorMessage, fieldErrors, hoursUntil, idOf, listOf, localHHMM } from "./apptUtils";
+import { NotifyPatientCheckbox } from "./EmailPatient";
 
 /**
  * Cancel an appointment with a reason code.
@@ -27,6 +28,7 @@ export default function CancelDialog({ open, appointment, onClose, onCancelled }
   const [loadError, setLoadError] = useState(null);
   const [reasonCode, setReasonCode] = useState("");
   const [note, setNote] = useState("");
+  const [notifyPatient, setNotifyPatient] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
@@ -37,6 +39,7 @@ export default function CancelDialog({ open, appointment, onClose, onCancelled }
     let alive = true;
     setReasonCode("");
     setNote("");
+    setNotifyPatient(true);
     setError(null);
     setLoadError(null);
     api
@@ -74,6 +77,7 @@ export default function CancelDialog({ open, appointment, onClose, onCancelled }
       const body = await api.post(`/appointments/${appointment._id}/cancel`, {
         reasonCode,
         ...(note.trim() ? { note: note.trim() } : {}),
+        notifyPatient,
       });
       onCancelled && onCancelled(body?.data || body);
     } catch (e) {
@@ -133,6 +137,7 @@ export default function CancelDialog({ open, appointment, onClose, onCancelled }
             helperText={errs.note || "No clinical information."}
             slotProps={{ htmlInput: { maxLength: 200 } }}
           />
+          <NotifyPatientCheckbox checked={notifyPatient} onChange={setNotifyPatient} />
         </Stack>
       </DialogContent>
       <DialogActions>

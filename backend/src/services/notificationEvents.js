@@ -3,6 +3,7 @@
 import { Appointment, Clinic, Patient, Provider } from "../models/index.js";
 import { APPOINTMENT_POPULATE, toAppointmentDTO } from "./appointmentDto.js";
 import { notify, track } from "./notifications.js";
+import { portalAccountFor, portalAppointmentMessage } from "./customerEmails.js";
 
 const FRONT_DESK = ["Admin", "ClinicManager", "Receptionist"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -222,7 +223,7 @@ function apptDetails(a) {
 const apptLink = (role, id) => (FRONT_DESK.includes(role) ? `/appointments/${id}` : "/provider");
 
 // Background: loads the appointment, the previous one (reschedule) and the patient, then notifies.
-export function notifyAppointment(event, appointmentId, req, { previousId = null, late = false } = {}) {
+export function notifyAppointment(event, appointmentId, req, { previousId = null, late = false, notifyPatient = true } = {}) {
   const meta = APPT_TEXT[event];
   return track((async () => {
     const doc = await Appointment.findById(appointmentId).populate(APPOINTMENT_POPULATE).lean();
@@ -243,13 +244,21 @@ export function notifyAppointment(event, appointmentId, req, { previousId = null
       severity: late ? "warning" : meta.severity,
       email: {
         subject: `${title}: ${a.service?.name || "appointment"} ${when(a.startAt)}`,
-        paragraphs: [`An appointment was ${meta.verb} by ${req?.user?.name || "the front desk"}.`, extraLine, cancelLine].filter(Boolean),
+        paragraphs: [`An appointment was ${meta.verb} ${req?.user?.role === "Customer" ? "online by the patient" : `by ${req?.user?.name || "the front desk"}`}.`, extraLine, cancelLine].filter(Boolean),
         details: apptDetails(a),
         action: { label: r.role === "Provider" ? "Open my sessions" : "Open appointment", url: apptLink(r.role, a._id) },
       },
     });
 
-    const patientMsg = patient?.simEmail && patient.isActive !== false
+    // Patients with a verified portal account get a real email; everyone else gets a stored (never sent) message.
+    const account = patient && patient.isActive !== false ? await portalAccountFor(patient._id) : null;
+    const portalMsg = account
+      ? (() => {
+        const kind = event === "appointment.cancelled" ? "cancelled" : event === "appointment.rescheduled" ? "rescheduled" : "booked";
+        return { to: account.email, audience: "customer", patientId: patient._id, ...portalAppointmentMessage(kind, a, account, { extraLine }) };
+      })()
+      : null;
+    const patientMsg = !notifyPatient ? null : portalMsg || (patient?.simEmail && patient.isActive !== false
       ? {
         to: patient.simEmail,
         patientId: patient._id,
@@ -265,7 +274,7 @@ export function notifyAppointment(event, appointmentId, req, { previousId = null
         details: [["Reference", a.refCode || "-"]],
         note: "Simulated message: LifeCare never contacts real patients.",
       }
-      : null;
+      : null);
 
     // One dispatch per provider involved (reschedule to another provider tells both).
     const results = [];

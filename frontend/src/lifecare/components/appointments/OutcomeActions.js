@@ -17,6 +17,7 @@ import PersonOffIcon from "@mui/icons-material/PersonOff";
 import EventRepeatIcon from "@mui/icons-material/EventRepeat";
 import EventBusyIcon from "@mui/icons-material/EventBusy";
 import api from "../../api/client";
+import { emailPatient, emailResultMessage } from "./EmailPatient";
 import CancelDialog from "./CancelDialog";
 import RescheduleDialog from "./RescheduleDialog";
 import { apptErrorMessage, isBeforeStart, localHHMM } from "./apptUtils";
@@ -90,12 +91,21 @@ export default function OutcomeActions({ appointment, onChanged, size = "small",
     <Snackbar
       key={toast?.id || "toast"}
       open={Boolean(toast)}
-      autoHideDuration={toast?.severity === "error" ? 8000 : 4000}
+      autoHideDuration={toast?.emailId ? 10000 : toast?.severity === "error" ? 8000 : 4000}
       onClose={(_, why) => why !== "clickaway" && setToast(null)}
       anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
     >
       {toast ? (
-        <Alert severity={toast.severity} variant="filled" onClose={() => setToast(null)} sx={{ width: "100%" }}>
+        <Alert severity={toast.severity} variant="filled" onClose={() => setToast(null)} sx={{ width: "100%" }}
+          action={toast.emailId ? (
+            <Button color="inherit" size="small" onClick={async () => {
+              try {
+                setToast({ id: Date.now(), severity: "success", message: emailResultMessage(await emailPatient(toast.emailId)) });
+              } catch (e) {
+                setToast({ id: Date.now(), severity: e?.code === "NO_PORTAL_EMAIL" ? "info" : "error", message: e?.message || "Could not send the email." });
+              }
+            }}>Send thank-you email</Button>
+          ) : undefined}>
           {toast.message}
         </Alert>
       ) : (
@@ -114,8 +124,8 @@ export default function OutcomeActions({ appointment, onChanged, size = "small",
   const id = appointment._id;
   const show = (key) => !hide.includes(key);
 
-  const done = (updated, message) => {
-    setToast({ id: Date.now(), severity: "success", message });
+  const done = (updated, message, opts = {}) => {
+    setToast({ id: Date.now(), severity: "success", message, emailId: opts.emailId });
     setDialog("");
     setDialogError("");
     onChanged && onChanged(updated);
@@ -126,7 +136,7 @@ export default function OutcomeActions({ appointment, onChanged, size = "small",
     setDialogError("");
     try {
       const res = await api.post(`/appointments/${id}/${path}`, body || {});
-      done(res?.data || res, successMessage);
+      done(res?.data || res, successMessage, key === "attend" ? { emailId: id } : {});
     } catch (e) {
       if (e?.code === "OVERRIDE_REQUIRED") {
         setDialog("attend");

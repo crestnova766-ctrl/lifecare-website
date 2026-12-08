@@ -248,3 +248,96 @@ test("online booking: upcoming limit and only active customers", async () => {
   res = await pending.get("/api/v1/customer/services").query({ clinicId });
   assert.equal(res.status, 403, show(res));
 });
+
+test("portal patients get real booking, cancellation and reminder emails", async () => {
+  const { notificationsIdle } = await import("../src/services/notifications.js");
+  const { processDueReminders } = await import("../src/services/reminders.js");
+  const fay = await activate("sub-fay", "fay@example.org", "Fay N.");
+  const clinicId = String(H.fx.clinicA._id);
+  const gp = (await fay.get("/api/v1/customer/services").query({ clinicId })).body.data.find((s) => s.name === "GP consultation");
+  const day = H.futureAt(12, "09:00");
+  const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  const slot = (await fay.get("/api/v1/customer/slots").query({ clinicId, serviceId: gp._id, date: ymd })).body.data[3];
+  let res = await fay.post("/api/v1/customer/appointments").send({ clinicId, serviceId: gp._id, providerId: slot.providerId, startAt: slot.startAt });
+  assert.equal(res.status, 201, show(res));
+  const apptId = res.body.data._id;
+  await notificationsIdle();
+
+  const booked = await M.EmailMessage.findOne({ event: "appointment.booked", to: "fay@example.org" }).lean();
+  assert.ok(booked, "booking confirmation queued");
+  assert.equal(booked.audience, "customer");
+  assert.equal(booked.status, "logged"); // outbox mode in tests; "queued" -> sent with SMTP
+  assert.match(booked.text, /Hello Fay/);
+  assert.match(booked.text, /See my appointments/);
+
+  // Reminder: run the reminder job at the first reminder's due time.
+  const rem = await M.Reminder.findOne({ appointmentId: apptId, status: "queued" }).sort({ scheduledFor: 1 }).lean();
+  assert.ok(rem, "reminder scheduled");
+  await processDueReminders(new Date(rem.scheduledFor.getTime() + 1000), { clinicIds: [H.fx.clinicA._id] });
+  const reminder = await M.EmailMessage.findOne({ event: "customer.reminder", to: "fay@example.org" }).lean();
+  assert.ok(reminder, "reminder email queued");
+  assert.equal(reminder.audience, "customer");
+  assert.equal((await M.Reminder.findById(rem._id).lean()).status, "sent_simulated");
+
+  res = await fay.post(`/api/v1/customer/appointments/${apptId}/cancel`).send({});
+  assert.equal(res.status, 200, show(res));
+  await notificationsIdle();
+  const cancelled = await M.EmailMessage.findOne({ event: "appointment.cancelled", to: "fay@example.org" }).lean();
+  assert.ok(cancelled, "cancellation email queued");
+  assert.match(cancelled.text, /cancelled/);
+});
+
+test("staff choose whether the patient is emailed: reschedule, attended and the Email patient button", async () => {
+  const { notificationsIdle } = await import("../src/services/notifications.js");
+  const gina = await activate("sub-gina", "gina@example.org", "Gina P.");
+  const clinicId = String(H.fx.clinicA._id);
+  const gp = (await gina.get("/api/v1/customer/services").query({ clinicId })).body.data.find((s) => s.name === "GP consultation");
+  const day = H.futureAt(13, "09:00");
+  const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  const slots = (await gina.get("/api/v1/customer/slots").query({ clinicId, serviceId: gp._id, date: ymd })).body.data;
+  let res = await gina.post("/api/v1/customer/appointments").send({ clinicId, serviceId: gp._id, providerId: slots[1].providerId, startAt: slots[1].startAt });
+  assert.equal(res.status, 201, show(res));
+  const apptId = res.body.data._id;
+  await notificationsIdle();
+  const count = (event) => M.EmailMessage.countDocuments({ to: "gina@example.org", event });
+
+  // Reception moves it and chooses NOT to email the patient.
+  const reception = await H.loginAs("reception");
+  res = await reception.post(`/api/v1/appointments/${apptId}/reschedule`).send({ startAt: slots[5].startAt, notifyPatient: false });
+  assert.equal(res.status, 200, show(res));
+  const movedId = res.body.data._id;
+  await notificationsIdle();
+  assert.equal(await count("appointment.rescheduled"), 0);
+
+  // The Email patient button sends the right message for the current state ("moved" after a reschedule).
+  res = await reception.post(`/api/v1/appointments/${movedId}/email-patient`).send({});
+  assert.equal(res.status, 200, show(res));
+  assert.equal(res.body.data.kind, "rescheduled");
+  assert.equal(await count("appointment.rescheduled"), 1);
+
+  // Marked attended with a thank-you email.
+  res = await reception.post(`/api/v1/appointments/${movedId}/attend`).send({ overrideReason: "Seen early by agreement", notifyPatient: true });
+  assert.equal(res.status, 200, show(res));
+  assert.equal(await count("appointment.attended"), 1);
+  const thanks = await M.EmailMessage.findOne({ to: "gina@example.org", event: "appointment.attended" }).lean();
+  assert.match(thanks.text, /Thank you for coming/);
+  assert.ok(await M.AuditEvent.exists({ action: "appointment.email_patient", entityId: String(movedId) }));
+
+  // A patient without a portal account: nothing to send to.
+  const plain = await M.Appointment.create({
+    refCode: "AP-990001", clinicId: H.fx.clinicA._id, providerId: H.fx.prov1._id, serviceId: H.fx.svcGP._id, patientId: H.fx.pt1._id,
+    startAt: H.futureAt(14, "10:00"), endAt: new Date(H.futureAt(14, "10:00").getTime() + 15 * 60000), status: "booked",
+  });
+  res = await reception.post(`/api/v1/appointments/${plain._id}/email-patient`).send({});
+  assert.equal(res.status, 422, show(res));
+  assert.equal(res.body.error.code, "NO_PORTAL_EMAIL");
+
+  // A provider may email only about their own appointments.
+  const provider = await H.loginAs("provider");
+  const other = await M.Appointment.create({
+    refCode: "AP-990002", clinicId: H.fx.clinicB._id, providerId: H.fx.prov2._id, serviceId: H.fx.svcGP._id, patientId: H.fx.pt1._id,
+    startAt: H.futureAt(14, "11:00"), endAt: new Date(H.futureAt(14, "11:00").getTime() + 15 * 60000), status: "booked",
+  });
+  res = await provider.post(`/api/v1/appointments/${other._id}/email-patient`).send({});
+  assert.equal(res.status, 403, show(res));
+});

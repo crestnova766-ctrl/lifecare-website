@@ -126,11 +126,12 @@ export async function dispatch(event, opts = {}) {
     result.inApp = notifRows.length;
   }
 
-  // 3. Simulated patient message (stored only; email service refuses to send patient mail).
+  // 3. Patient message. audience "patient" is stored only (never sent); "customer" (verified portal account)
+  //    is delivered like staff email when the portal is on.
   if (patient && patient.to) {
-    const { to, patientId, subject, ...tpl } = patient;
+    const { to, patientId, subject, audience = "patient", ...tpl } = patient;
     const { text, html } = renderEmail(tpl);
-    const msg = await enqueueEmail({ to, patientId, audience: "patient", event, subject, text, html, clinicId: scopeClinic });
+    const msg = await enqueueEmail({ to, patientId, audience: audience === "customer" ? "customer" : "patient", event, subject, text, html, clinicId: scopeClinic });
     result.emails.push({ to: msg.to, status: msg.status, patient: true });
   }
   return result;
