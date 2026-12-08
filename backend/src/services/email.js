@@ -1,12 +1,13 @@
 // Email service: templates, the email log/queue (EmailMessage) and delivery.
 // Safety rules (enforced HERE, not at call sites):
 //  1. Patient messages are never handed to a transport: they are stored as "simulated".
-//  2. Default transport "outbox" stores emails and sends nothing. "smtp" or "brevo" (HTTP API) is opt-in via env.
+//  2. Default transport "outbox" stores emails and sends nothing. "smtp", "brevo" or "gmail" (HTTP APIs) is opt-in via env.
 //  3. Reserved demo domains (.test, .example, .invalid, .localhost, example.com/org/net) are never sent
 //     to directly; set EMAIL_REDIRECT_TO to deliver demo emails to one real inbox instead.
 //  4. Emails carrying a credential link (set-password / reset) are redacted once delivered, and
 //     always redacted in production outbox mode. Passwords are never emailed.
 import nodemailer from "nodemailer";
+import MailComposer from "nodemailer/lib/mail-composer/index.js";
 import { EmailMessage } from "../models/index.js";
 import { env } from "../config/env.js";
 
@@ -19,11 +20,15 @@ const RESERVED_DOMAIN = /(\.test|\.example|\.invalid|\.localhost|\.local)$|^(exa
 let smtpTransport = null;
 let testTransport = null; // tests inject nodemailer jsonTransport here
 let testConfig = null;
-let testBrevoFetch = null; // tests inject a fake fetch for the Brevo API
+let testFetch = null; // tests inject a fake fetch for the Brevo and Gmail APIs
+let gmailToken = null; // cached Gmail access token: { value, expiresAt }
 
-export const REAL_TRANSPORTS = Object.freeze(["smtp", "brevo"]);
+export const REAL_TRANSPORTS = Object.freeze(["smtp", "brevo", "gmail"]);
 export const isRealTransport = (t) => REAL_TRANSPORTS.includes(t);
 const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
+const GMAIL_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
+const API_HOSTS = { brevo: "api.brevo.com (Brevo email API)", gmail: "gmail.googleapis.com (Gmail API)" };
 
 // ---------- config ----------
 export function emailConfig() {
@@ -37,7 +42,7 @@ export function deliverySummary() {
     transport: c.transport,
     from: c.from,
     redirectTo: !!c.redirectTo,
-    smtpHost: c.transport === "smtp" ? (c.smtpHost || null) : c.transport === "brevo" ? "api.brevo.com (Brevo email API)" : null,
+    smtpHost: c.transport === "smtp" ? (c.smtpHost || null) : API_HOSTS[c.transport] || null,
   };
 }
 
@@ -47,9 +52,11 @@ export function setTestEmailTransport(transport, config = null) {
   testConfig = config;
 }
 
-export function setTestBrevoFetch(fn) {
-  testBrevoFetch = fn;
+export function setTestHttpFetch(fn) {
+  testFetch = fn;
+  gmailToken = null;
 }
+export const setTestBrevoFetch = setTestHttpFetch;
 
 // "LifeCare <team@example.com>" -> { name: "LifeCare", email: "team@example.com" }
 export function parseAddress(from) {
@@ -57,34 +64,77 @@ export function parseAddress(from) {
   return m ? { name: m[1].trim() || undefined, email: m[2].trim() } : { email: String(from || "").trim() };
 }
 
-// Brevo transactional email API (HTTPS, port 443). Throws on any non-2xx answer.
-async function sendViaBrevo(cfg, mail) {
-  const doFetch = testBrevoFetch || globalThis.fetch;
+// One HTTPS call with a 15 s timeout. Returns the response and its JSON body ({} if none).
+async function fetchJson(url, init) {
+  if (env.isTest && !testFetch) throw new Error("Network calls are disabled in tests");
+  const doFetch = testFetch || globalThis.fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
-    const res = await doFetch(BREVO_URL, {
-      method: "POST",
-      headers: { "api-key": cfg.brevoApiKey, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({
-        sender: parseAddress(mail.from),
-        to: [{ email: mail.to }],
-        subject: mail.subject,
-        textContent: mail.text,
-        ...(mail.html ? { htmlContent: mail.html } : {}),
-      }),
-      signal: controller.signal,
-    });
+    const res = await doFetch(url, { ...init, signal: controller.signal });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`Brevo ${res.status}: ${body.message || body.code || "request failed"}`);
-    return { messageId: body.messageId || null };
+    return { res, body };
   } finally {
     clearTimeout(timer);
   }
 }
 
+// Brevo transactional email API (HTTPS, port 443). Throws on any non-2xx answer.
+async function sendViaBrevo(cfg, mail) {
+  const { res, body } = await fetchJson(BREVO_URL, {
+    method: "POST",
+    headers: { "api-key": cfg.brevoApiKey, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      sender: parseAddress(mail.from),
+      to: [{ email: mail.to }],
+      subject: mail.subject,
+      textContent: mail.text,
+      ...(mail.html ? { htmlContent: mail.html } : {}),
+    }),
+  });
+  if (!res.ok) throw new Error(`Brevo ${res.status}: ${body.message || body.code || "request failed"}`);
+  return { messageId: body.messageId || null };
+}
+
+// Gmail API: swaps the stored refresh token for a short-lived access token (cached until a minute before expiry).
+async function gmailAccessToken(cfg) {
+  if (gmailToken && gmailToken.expiresAt > Date.now() + 60_000) return gmailToken.value;
+  const { res, body } = await fetchJson(GMAIL_TOKEN_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: cfg.gmailClientId,
+      client_secret: cfg.gmailClientSecret,
+      refresh_token: cfg.gmailRefreshToken,
+    }).toString(),
+  });
+  if (!res.ok || !body.access_token) {
+    throw new Error(`Gmail sign-in ${res.status}: ${body.error_description || body.error || "token request failed"}`);
+  }
+  gmailToken = { value: body.access_token, expiresAt: Date.now() + (Number(body.expires_in) || 3600) * 1000 };
+  return gmailToken.value;
+}
+
+// Gmail API send (HTTPS, port 443). Sends as the Google account that created the refresh token,
+// so EMAIL_FROM should use that account's address.
+async function sendViaGmail(cfg, mail) {
+  const token = await gmailAccessToken(cfg);
+  const raw = await new MailComposer(mail).compile().build();
+  const { res, body } = await fetchJson(GMAIL_SEND_URL, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ raw: raw.toString("base64url") }),
+  });
+  if (res.status === 401) gmailToken = null;
+  if (!res.ok) throw new Error(`Gmail ${res.status}: ${body.error?.message || "request failed"}`);
+  return { messageId: body.id || null };
+}
+
 function sendMail(cfg, mail) {
-  return cfg.transport === "brevo" ? sendViaBrevo(cfg, mail) : getTransport().sendMail(mail);
+  if (cfg.transport === "brevo") return sendViaBrevo(cfg, mail);
+  if (cfg.transport === "gmail") return sendViaGmail(cfg, mail);
+  return getTransport().sendMail(mail);
 }
 
 function getTransport() {

@@ -45,7 +45,7 @@ The portal is **off by default**. While it is off, every `/api/v1/customer/*` ro
 | `GOOGLE_CLIENT_ID` | yes when enabled | Web client ID from Google Cloud (see below) |
 | `CUSTOMER_JWT_SECRET` | yes when enabled | Long random string, different from `JWT_SECRET`. Render generates it. |
 | `CUSTOMER_ALLOWED_EMAILS` | optional | Closed demo, for example `you@gmail.com,@yourteam.org` |
-| `EMAIL_TRANSPORT=smtp` + `SMTP_*` | for real emails | Without SMTP, codes are only logged. In local development the code also appears on screen. |
+| `EMAIL_TRANSPORT` = `gmail`, `brevo` or `smtp`, with its keys | for real emails | Without a real transport, codes are only logged. In local development the code also appears on screen. Gmail setup: `DEPLOY_RENDER.md` section 6. |
 
 ## Google Cloud setup (one time)
 

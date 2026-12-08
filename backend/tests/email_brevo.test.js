@@ -3,10 +3,10 @@ import { test, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { setup, teardown } from "./helpers.js";
 import * as M from "../src/models/index.js";
-import { enqueueEmail, drainEmailQueue, setTestEmailTransport, setTestBrevoFetch, parseAddress, deliverySummary } from "../src/services/email.js";
+import { enqueueEmail, drainEmailQueue, emailQueueIdle, setTestEmailTransport, setTestBrevoFetch, parseAddress, deliverySummary } from "../src/services/email.js";
 
 before(() => setup("email_brevo"));
-afterEach(() => { setTestEmailTransport(null, null); setTestBrevoFetch(null); });
+afterEach(async () => { await emailQueueIdle(); setTestEmailTransport(null, null); setTestBrevoFetch(null); });
 after(teardown);
 
 const BREVO = { transport: "brevo", brevoApiKey: "test-key", from: "LifeCare <team@lifecare-mail.org>", redirectTo: "" };
@@ -26,6 +26,7 @@ test("email is sent through the Brevo API with the right request", async () => {
   assert.equal(deliverySummary().transport, "brevo");
   const msg = await enqueueEmail({ to: "staff.member@gmail.com", audience: "staff", event: "appointment.booked", subject: "Booked", text: "Hello", html: "<p>Hello</p>" });
   assert.equal(msg.status, "queued");
+  await emailQueueIdle();
   await drainEmailQueue();
   const saved = await M.EmailMessage.findById(msg._id).lean();
   assert.equal(saved.status, "sent");
@@ -45,13 +46,15 @@ test("an API error is retried, then marked failed with the reason", async () => 
   setTestEmailTransport(null, BREVO);
   setTestBrevoFetch(async () => ({ ok: false, status: 401, json: async () => ({ code: "unauthorized", message: "Key not found" }) }));
   const msg = await enqueueEmail({ to: "staff.two@gmail.com", audience: "staff", event: "appointment.booked", subject: "Booked", text: "Hello" });
+  await emailQueueIdle();
   await drainEmailQueue();
   let saved = await M.EmailMessage.findById(msg._id).lean();
   assert.equal(saved.status, "queued");
   assert.match(saved.lastError, /Brevo 401: Key not found/);
   for (let i = 0; i < 2; i += 1) {
     await M.EmailMessage.updateOne({ _id: msg._id }, { $set: { nextAttemptAt: new Date(0) } });
-    await drainEmailQueue();
+    await emailQueueIdle();
+  await drainEmailQueue();
   }
   saved = await M.EmailMessage.findById(msg._id).lean();
   assert.equal(saved.status, "failed");
@@ -63,6 +66,7 @@ test("patient (non-portal) messages are still never sent, even with Brevo on", a
   setTestBrevoFetch(async () => { called = true; return { ok: true, status: 201, json: async () => ({}) }; });
   const msg = await enqueueEmail({ to: "pt0001@example.test", audience: "patient", event: "appointment.booked", subject: "Booked", text: "Hello" });
   assert.equal(msg.status, "simulated");
+  await emailQueueIdle();
   await drainEmailQueue();
   assert.equal(called, false);
 });

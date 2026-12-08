@@ -49,7 +49,7 @@ export default function EmailDeliveryPanel({ delivery, onSent }) {
   const [touched, setTouched] = useState(false);
 
   const transport = delivery?.transport || "outbox";
-  const isSmtp = transport === "smtp" || transport === "brevo";
+  const isSmtp = ["smtp", "brevo", "gmail"].includes(transport);
 
   const send = async (e) => {
     e.preventDefault();
@@ -105,7 +105,7 @@ export default function EmailDeliveryPanel({ delivery, onSent }) {
             </Box>
             <Alert severity={isSmtp ? "success" : "info"} variant="outlined" sx={{ mt: 2.5, borderRadius: tokens.radiusSm }}>
               {isSmtp
-                ? "Staff emails go out through the mail server above. Messages to patients are never sent."
+                ? "Staff emails, and emails to patients who use the patient portal, go out through the service above. Other patient messages are only saved."
                 : "Emails are only saved in the Email log and nothing is sent. Messages to patients are never sent."}
             </Alert>
           </CardContent>

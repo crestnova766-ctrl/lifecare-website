@@ -343,7 +343,7 @@ const emailMessageSchema = new Schema({
   text: { type: String, required: true },
   html: String,
   status: { type: String, enum: EMAIL_STATUSES, default: "queued" },
-  transport: { type: String, enum: ["outbox", "smtp", "brevo", "none"], default: "outbox" },
+  transport: { type: String, enum: ["outbox", "smtp", "brevo", "gmail", "none"], default: "outbox" },
   deliveredTo: String, // actual recipient when EMAIL_REDIRECT_TO is set
   statusReason: String, // why skipped / simulated / logged
   attempts: { type: Number, default: 0 },

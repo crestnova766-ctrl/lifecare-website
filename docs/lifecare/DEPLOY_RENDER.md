@@ -38,7 +38,7 @@ LifeCare runs on Render as **one web service**. Express serves the API under `/a
 
 - **Sleep:** the service sleeps after about 15 minutes without traffic. The first request after that takes up to a minute while it wakes.
 - **Background jobs:** the reminder (every minute) and no-show (every 5 minutes) jobs only run while the service is awake. For a demo, open the site a few minutes beforehand.
-- **Email:** email stays simulated (the outbox in the database). Do not set `EMAIL_TRANSPORT=smtp` on a public demo.
+- **Email:** the free plan blocks SMTP ports (25, 465, 587), so `EMAIL_TRANSPORT=smtp` cannot work there. Use `gmail` (section 6) or `brevo`; both send over HTTPS.
 
 ## 5. Local equivalent
 
@@ -48,3 +48,47 @@ cd ../backend && NODE_ENV=production WEB_DIR=../frontend/build TRUST_PROXY=1 POR
 ```
 
 Open `http://localhost:5055`. The `Secure` cookie works on localhost in Chrome and Edge.
+
+## 6. Real email with Gmail (free, no own domain needed)
+
+LifeCare can send from one Gmail account through the Gmail API. The emails come from that Gmail address, and the patient sees them in their normal inbox. A personal Gmail account can send about 500 emails a day.
+
+### 6.1 Google Cloud (one time)
+
+Use the same Google Cloud project as the patient sign-in, and sign in to the console with the Gmail account that will send the emails.
+
+1. Go to **APIs & Services > Library**, search for **Gmail API**, and click **Enable**.
+2. Go to **Google Auth Platform > Audience** and click **Publish app**, so that the status shows **In production**.
+   - While the app is in **Testing**, Google cancels the refresh token after 7 days and email stops.
+   - Publishing also lets any Google account use the patient sign-in. To keep the portal invite-only, set `CUSTOMER_ALLOWED_EMAILS`.
+3. Go to **Google Auth Platform > Clients > Create client**:
+   - application type **Web application**, name `LifeCare mail`;
+   - under **Authorised redirect URIs**, add `https://developers.google.com/oauthplayground`;
+   - click **Create**, then copy the **Client ID** and the **Client secret**. Keep the secret private.
+
+### 6.2 Get the refresh token
+
+1. Open `https://developers.google.com/oauthplayground`.
+2. Click the gear icon at the top right, tick **Use your own OAuth credentials**, and paste the client ID and client secret.
+3. In the box under the API list on the left, type `https://www.googleapis.com/auth/gmail.send` and click **Authorize APIs**.
+4. Sign in with the sending Gmail account. Google shows **"Google hasn't verified this app"**: click **Advanced**, then **Go to LifeCare (unsafe)**, then **Continue**. This warning is expected for your own unverified app.
+5. Click **Exchange authorization code for tokens** and copy the **Refresh token**.
+
+### 6.3 Render
+
+In the service's **Environment** page, set:
+
+| Key | Value |
+|---|---|
+| `EMAIL_TRANSPORT` | `gmail` |
+| `GMAIL_CLIENT_ID` | the client ID |
+| `GMAIL_CLIENT_SECRET` | the client secret |
+| `GMAIL_REFRESH_TOKEN` | the refresh token |
+| `EMAIL_FROM` | `LifeCare <the-sending-address@gmail.com>` (the same Gmail account) |
+
+Save. After the restart, the admin **Notifications > Email delivery** tab shows "Real email (Gmail account)". Send a test email from there.
+
+### 6.4 Good to know
+
+- The refresh token stops working if you change the Gmail password, remove the app under **Google Account > Security > Third-party connections**, or do not use it for 6 months. The Email log then shows `Gmail sign-in 400: ... expired or revoked`. Repeat 6.2 to get a new token.
+- Never commit these values. They belong only in the Render dashboard or in the local `backend/.env`.

@@ -25,8 +25,8 @@ services:
         value: ../frontend/build
       - key: TRUST_PROXY
         value: "1"
-      # Email: set EMAIL_TRANSPORT=brevo, BREVO_API_KEY and EMAIL_FROM in the dashboard (not here, so a
-      # blueprint sync never switches real email off again).
+      # Email: set EMAIL_TRANSPORT (gmail or brevo), its keys and EMAIL_FROM in the dashboard (not here, so a
+      # blueprint sync never switches real email off again). Gmail: GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN.
       - key: BREVO_API_KEY
         sync: false
       - key: JWT_SECRET

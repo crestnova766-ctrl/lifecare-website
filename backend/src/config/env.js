@@ -17,12 +17,22 @@ if (customerRequested && customerMissing.length) {
 }
 const required = ["MONGO_URI", "JWT_SECRET"];
 
-// Email delivery: "outbox" (store only, default), "smtp", or "brevo" (Brevo HTTP API, works where SMTP ports are blocked).
+// Email delivery: "outbox" (store only, default), "smtp", "brevo" (Brevo HTTP API) or "gmail" (Gmail API).
+// Brevo and Gmail use HTTPS, so they work where SMTP ports are blocked (Render's free plan).
 const transportWanted = String(process.env.EMAIL_TRANSPORT || "outbox").trim().toLowerCase();
 const brevoApiKey = (process.env.BREVO_API_KEY || "").trim();
-let emailTransport = isTest ? "outbox" : (["smtp", "brevo"].includes(transportWanted) ? transportWanted : "outbox");
+const gmailClientId = (process.env.GMAIL_CLIENT_ID || "").trim();
+const gmailClientSecret = (process.env.GMAIL_CLIENT_SECRET || "").trim();
+const gmailRefreshToken = (process.env.GMAIL_REFRESH_TOKEN || "").trim();
+let emailTransport = isTest ? "outbox" : (["smtp", "brevo", "gmail"].includes(transportWanted) ? transportWanted : "outbox");
 if (emailTransport === "brevo" && !brevoApiKey) {
   console.warn("[env] EMAIL_TRANSPORT=brevo but BREVO_API_KEY is missing: emails stay in the Email log (outbox).");
+  emailTransport = "outbox";
+}
+const gmailMissing = [["GMAIL_CLIENT_ID", gmailClientId], ["GMAIL_CLIENT_SECRET", gmailClientSecret], ["GMAIL_REFRESH_TOKEN", gmailRefreshToken]]
+  .filter(([, v]) => !v).map(([k]) => k);
+if (emailTransport === "gmail" && gmailMissing.length) {
+  console.warn(`[env] EMAIL_TRANSPORT=gmail but ${gmailMissing.join(", ")} missing: emails stay in the Email log (outbox).`);
   emailTransport = "outbox";
 }
 const missing = required.filter((k) => !process.env[k]);
@@ -57,6 +67,9 @@ export const env = Object.freeze({
   email: Object.freeze({
     transport: emailTransport,
     brevoApiKey,
+    gmailClientId,
+    gmailClientSecret,
+    gmailRefreshToken,
     from: (process.env.EMAIL_FROM || "LifeCare <no-reply@lifecare.local>").trim(),
     redirectTo: (process.env.EMAIL_REDIRECT_TO || "").trim(),
     smtpHost: (process.env.SMTP_HOST || "").trim(),
