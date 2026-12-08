@@ -151,6 +151,33 @@ const patientSchema = new Schema({
 patientSchema.index({ alias: "text", refCode: "text" });
 export const Patient = model("Patient", patientSchema);
 
+// ---------- customer (patient portal) accounts ----------
+// A customer signs in with Google, proves the address with an emailed 6-digit code, then completes a
+// profile that creates (and links) their Patient record. Separate from staff Users on purpose.
+export const CUSTOMER_STATUSES = Object.freeze(["pending_verification", "pending_profile", "active", "disabled"]);
+const customerVerificationSchema = new Schema({
+  codeHash: String,          // HMAC of the code; the code itself is never stored here
+  expiresAt: Date,
+  attempts: { type: Number, default: 0 },
+  sentAt: Date,
+  windowStartAt: Date,       // start of the current one-hour send window
+  windowCount: { type: Number, default: 0 },
+}, { _id: false });
+const customerAccountSchema = new Schema({
+  googleSub: { type: String, required: true, unique: true },
+  email: { type: String, required: true, lowercase: true, trim: true, unique: true },
+  name: { type: String, trim: true, maxlength: 120 },
+  status: { type: String, enum: CUSTOMER_STATUSES, default: "pending_verification" },
+  emailVerifiedAt: Date,
+  verification: { type: customerVerificationSchema, default: () => ({}) },
+  patientId: { type: ObjectId, ref: "Patient" },
+  consentVersion: String,
+  consentAt: Date,
+  lastLoginAt: Date,
+}, { timestamps: true });
+customerAccountSchema.index({ patientId: 1 }, { unique: true, partialFilterExpression: { patientId: { $type: "objectId" } } });
+export const CustomerAccount = model("CustomerAccount", customerAccountSchema);
+
 // ---------- Appointments ----------
 const appointmentSchema = new Schema({
   refCode: { type: String, unique: true, sparse: true }, // AP-000123
@@ -286,7 +313,7 @@ export const Scenario = model("Scenario", scenarioSchema);
 // ---------- Notifications (added 2026-11-20, session 2) ----------
 export const NOTIFICATION_SEVERITIES = Object.freeze(["info", "success", "warning", "error"]);
 export const EMAIL_STATUSES = Object.freeze(["queued", "sent", "failed", "logged", "simulated", "skipped"]);
-export const EMAIL_AUDIENCES = Object.freeze(["staff", "patient"]);
+export const EMAIL_AUDIENCES = Object.freeze(["staff", "patient", "customer"]);
 
 // In-app notification for one staff user.
 const notificationSchema = new Schema({

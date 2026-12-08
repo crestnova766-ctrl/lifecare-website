@@ -175,7 +175,8 @@ router.get("/:id/events", frontDesk, asyncHandler(async (req, res) => {
     occurredAt: e.occurredAt ? new Date(e.occurredAt).toISOString() : null,
     actor: e.actorUserId
       ? { _id: String(e.actorUserId._id), name: e.actorUserId.name || null, role: e.actorUserId.role || e.actorRole || null }
-      : (e.actorRole ? { _id: null, name: "System", role: e.actorRole } : { _id: null, name: "System", role: null }),
+      : (e.actorRole === "Customer" ? { _id: null, name: "Patient (online)", role: "Customer" }
+        : e.actorRole ? { _id: null, name: "System", role: e.actorRole } : { _id: null, name: "System", role: null }),
   }));
   res.json({ data, total: data.length });
 }));

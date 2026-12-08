@@ -7,6 +7,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(here, "..", "..", ".env") });
 
 const isTest = process.env.NODE_ENV === "test";
+// The patient portal never stops the server from starting: if it is switched on without its settings,
+// it stays off and a warning is logged.
+const customerRequested = String(process.env.CUSTOMER_PORTAL_ENABLED || "").trim().toLowerCase() === "true";
+const customerMissing = ["GOOGLE_CLIENT_ID", ...(isTest ? [] : ["CUSTOMER_JWT_SECRET"])].filter((k) => !process.env[k]);
+const customerEnabled = customerRequested && customerMissing.length === 0;
+if (customerRequested && customerMissing.length) {
+  console.warn(`[env] Patient portal requested but missing ${customerMissing.join(", ")}: the portal stays OFF.`);
+}
 const required = ["MONGO_URI", "JWT_SECRET"];
 const missing = required.filter((k) => !process.env[k]);
 if (missing.length && !isTest) {
@@ -25,6 +33,16 @@ export const env = Object.freeze({
   // Hosting: built React app to serve from the API origin (relative paths resolve from backend/).
   webDir: process.env.WEB_DIR ? path.resolve(here, "..", "..", process.env.WEB_DIR) : null,
   enableJobs: process.env.LIFECARE_ENABLE_JOBS !== "false" && !isTest,
+  // Customer (patient) portal: Google sign-in plus an emailed 6-digit code. Off unless CUSTOMER_PORTAL_ENABLED=true.
+  customer: Object.freeze({
+    enabled: customerEnabled,
+    googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
+    jwtSecret: process.env.CUSTOMER_JWT_SECRET || (isTest ? "test-only-customer-secret" : undefined),
+    // Optional allow-list for demos: comma-separated emails or @domains. Empty = any Google account.
+    allowedEmails: (process.env.CUSTOMER_ALLOWED_EMAILS || "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean),
+    // Local development only: return the code in the API response when emails are not really sent.
+    showDevCodes: process.env.NODE_ENV !== "production" && process.env.CUSTOMER_SHOW_DEV_CODES !== "false",
+  }),
   // Email delivery. "outbox" (default) stores every email in the email log and sends nothing.
   // "smtp" sends staff emails through SMTP_*. Patients are never emailed (simulated only).
   email: Object.freeze({

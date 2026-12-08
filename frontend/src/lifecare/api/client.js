@@ -120,6 +120,7 @@ export function toApiError(err) {
 function notifyUnauthorized(path, error) {
   if (error.status !== 401) return;
   if (normalisePath(path).startsWith("/auth/")) return;
+  if (normalisePath(path).startsWith("/customer/")) return; // patient portal has its own session handling
   try {
     window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
   } catch (_) {

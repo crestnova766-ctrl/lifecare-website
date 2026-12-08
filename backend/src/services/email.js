@@ -121,11 +121,18 @@ export function renderEmail({ heading, greeting, paragraphs = [], details = [], 
 
 function redactLinks(doc) {
   const urlRx = /https?:\/\/[^\s"'<>]+/g;
+  const codeRx = /\b\d{6}\b/g; // one-time sign-in codes (customer portal)
   return {
-    text: String(doc.text || "").replace(urlRx, REDACTED),
-    html: doc.html ? String(doc.html).replace(/href="[^"]*"/g, 'href="#"').replace(urlRx, REDACTED) : doc.html,
+    text: String(doc.text || "").replace(urlRx, REDACTED).replace(codeRx, "******"),
+    html: doc.html ? String(doc.html).replace(/href="[^"]*"/g, 'href="#"').replace(urlRx, REDACTED).replace(codeRx, "******") : doc.html,
     redacted: true,
   };
+}
+
+// Staff email can be delivered. Customer-portal email (sign-in codes the customer asked for) follows the
+// same rules only while the portal is enabled. Reminder-style patient messages stay simulated.
+function deliverableAudience(audience) {
+  return audience === "staff" || (audience === "customer" && env.customer.enabled);
 }
 
 // ---------- queue ----------
@@ -139,7 +146,7 @@ export async function enqueueEmail({ to, toUserId = null, patientId = null, audi
     to: address, toUserId, patientId, audience, event, subject: String(subject).slice(0, 200), text, html, sensitive, clinicId,
     transport: cfg.transport, status: "queued", attempts: 0,
   };
-  if (audience !== "staff") {
+  if (!deliverableAudience(audience)) {
     Object.assign(doc, { status: "simulated", transport: "none", statusReason: "Patient message: simulated only, never sent" });
   } else if (!address) {
     Object.assign(doc, { status: "skipped", transport: "none", statusReason: "No email address on file" });
@@ -160,7 +167,7 @@ export async function enqueueEmail({ to, toUserId = null, patientId = null, audi
 // Deliver one claimed message. Guards are re-checked here so no caller can bypass them.
 export async function deliverEmail(msg) {
   const cfg = emailConfig();
-  if (msg.audience !== "staff") {
+  if (!deliverableAudience(msg.audience)) {
     await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "simulated", transport: "none", statusReason: "Patient message: simulated only, never sent" }, $unset: { lockedAt: 1 } });
     return "simulated";
   }

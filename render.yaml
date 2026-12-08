@@ -30,3 +30,9 @@ services:
         sync: false
       - key: CLIENT_URL
         sync: false
+      # Patient portal: switched on in the dashboard with CUSTOMER_PORTAL_ENABLED=true
+      # (not set here, so a blueprint sync never overrides it). See docs/lifecare/CUSTOMER_PORTAL.md.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: CUSTOMER_JWT_SECRET
+        generateValue: true

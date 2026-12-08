@@ -66,7 +66,7 @@ export function toPatientDTO(p) {
   };
 }
 
-async function nextPatientRef() {
+export async function nextPatientRef() {
   const [row] = await Patient.aggregate([
     { $match: { refCode: { $regex: /^PT-\d+$/ } } },
     { $project: { n: { $toInt: { $substrCP: ["$refCode", 3, 10] } } } },

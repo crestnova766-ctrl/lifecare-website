@@ -1,6 +1,6 @@
 // LifeCare application root (owner: SUP-FE). Imports ONLY from ./lifecare.
 import React from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
@@ -36,6 +36,13 @@ import ClinicSetupPage from "./lifecare/pages/manager/ClinicSetupPage";
 import AnalyticsPage from "./lifecare/pages/manager/AnalyticsPage";
 import ComparePage from "./lifecare/pages/manager/ComparePage";
 import ScenariosPage from "./lifecare/pages/manager/ScenariosPage";
+import { CustomerProvider } from "./lifecare/customer/CustomerContext";
+import PortalSignInPage from "./lifecare/customer/PortalSignInPage";
+import PortalVerifyPage from "./lifecare/customer/PortalVerifyPage";
+import PortalSetupPage from "./lifecare/customer/PortalSetupPage";
+import PortalHomePage from "./lifecare/customer/PortalHomePage";
+import PortalBookPage from "./lifecare/customer/PortalBookPage";
+import PortalAppointmentsPage from "./lifecare/customer/PortalAppointmentsPage";
 
 const { admin, audit, management, frontDesk, provider } = ROLE_GROUPS;
 
@@ -77,6 +84,17 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+
+      {/* Patient portal: separate session; shown only when the API reports the portal as enabled. */}
+      <Route path="/portal" element={<CustomerProvider><Outlet /></CustomerProvider>}>
+        <Route index element={<PortalSignInPage />} />
+        <Route path="verify" element={<PortalVerifyPage />} />
+        <Route path="setup" element={<PortalSetupPage />} />
+        <Route path="home" element={<PortalHomePage />} />
+        <Route path="book" element={<PortalBookPage />} />
+        <Route path="appointments" element={<PortalAppointmentsPage />} />
+        <Route path="*" element={<Navigate to="/portal" replace />} />
+      </Route>
 
       <Route
         element={

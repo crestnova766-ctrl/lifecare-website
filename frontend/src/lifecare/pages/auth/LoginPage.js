@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import customerApi from "../../customer/customerApi";
 import { Link as RouterLink, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   Alert,
@@ -62,6 +63,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [portalEnabled, setPortalEnabled] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    customerApi.config().then((c) => alive && setPortalEnabled(!!c.enabled)).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const [error, setError] = useState(null);
 
   if (!loading && user && !submitting) {
@@ -304,6 +311,14 @@ export default function LoginPage() {
               ))}
             </List>
           </Paper>
+          {portalEnabled && (
+            <Typography variant="body2" component="p" sx={{ textAlign: "center", mt: 2.5, color: brand.inkSoft }}>
+              Patient?{" "}
+              <Link component={RouterLink} to="/portal" underline="hover" sx={{ color: brand.accentDark, fontWeight: 500 }}>
+                Go to the patient portal
+              </Link>
+            </Typography>
+          )}
           <Typography variant="caption" color="text.secondary" component="p" sx={{ textAlign: "center", mt: 2 }}>
             Demo environment - fictional data only.
           </Typography>
