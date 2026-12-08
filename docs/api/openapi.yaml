@@ -1,0 +1,2661 @@
+openapi: 3.0.3
+info:
+  title: LifeCare API
+  version: 1.0.0
+  description: |
+    REST API of LifeCare, a staff-facing appointment and capacity management system for a
+    multi-clinic healthcare provider (ICT753 capstone brief 03).
+
+    * All patient data is fictional. No clinical data is stored. Reminders are simulated.
+    * Base path `/api/v1`. JSON in and out (except `/analytics/export.csv`).
+    * Lists return `{ data: [...], total }`. Single records return `{ data: {...} }`.
+    * Errors return `{ error: { code, message, fields? } }`.
+    * Entities expose `_id` as a string. Dates are ISO 8601 strings. Day parameters are
+      `YYYY-MM-DD` in the server's local time zone. Times of day are `HH:MM`.
+    * Authentication: httpOnly cookie `lc_token` set by `POST /auth/login` (or
+      `Authorization: Bearer <token>`). Role and clinic scope are enforced on the server.
+      Every 403 writes an `access.denied` audit event.
+    * `x-roles` on each operation lists the roles allowed (A = Admin, M = ClinicManager,
+      R = Receptionist, P = Provider). "scoped" means limited to the user's clinics
+      (and, for Provider, the user's own provider record).
+  license:
+    name: Educational use (capstone project)
+servers:
+  - url: http://localhost:5001/api/v1
+    description: Local API
+  - url: http://localhost:5173/api/v1
+    description: Through the web app dev proxy
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+tags:
+  - name: Health
+  - name: Auth
+  - name: Users
+  - name: Clinics
+  - name: Services
+  - name: CancellationReasons
+  - name: Policies
+  - name: Providers
+  - name: Rosters
+  - name: Availability
+  - name: Patients
+  - name: Appointments
+  - name: Outcomes
+  - name: UnmetRequests
+  - name: ProviderSessions
+  - name: Reminders
+  - name: Dashboard
+  - name: Analytics
+  - name: Scenarios
+  - name: Audit
+
+paths:
+  # ---------------------------------------------------------------- Health
+  /health:
+    get:
+      tags: [Health]
+      summary: Service and database status
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: lifecare-api }
+                  version: { type: string, example: 1.0.0 }
+                  database: { type: string, enum: [disconnected, connected, connecting, disconnecting, unknown] }
+                  uptimeSeconds: { type: integer }
+                  time: { type: string, format: date-time }
+
+  # ---------------------------------------------------------------- Auth
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in
+      description: |
+        Sets the httpOnly cookie `lc_token` (SameSite=Lax, 8 hours, Secure in production).
+        Rate limit 20 attempts per IP per minute. Five wrong passwords lock the account for 15 minutes.
+        Successful and failed sign-ins are audited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: reception@lifecare.test }
+                password: { type: string, format: password, example: LifeCare@2026 }
+      responses:
+        '200':
+          description: Signed in
+          headers:
+            Set-Cookie:
+              description: '`lc_token=<jwt>; HttpOnly; SameSite=Lax; Path=/; Max-Age=28800`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+                  token: { type: string, description: JWT (same value as the cookie) }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403':
+          description: Account deactivated (`ACCOUNT_INACTIVE`)
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '423':
+          description: Account locked after repeated failures (`ACCOUNT_LOCKED`)
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429':
+          description: Too many attempts (`RATE_LIMITED`)
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Sign out (clears the cookie)
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user
+      x-roles: [A, M, R, P]
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    patch:
+      tags: [Auth]
+      summary: Update own profile
+      x-roles: [A, M, R, P]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 2, maxLength: 80 }
+                phone: { type: string, maxLength: 30, pattern: '^[0-9+\-() ]*$' }
+                jobTitle: { type: string, maxLength: 80 }
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change own password
+      description: Clears `mustChangePassword`. New password needs 8+ characters with a letter and a digit.
+      x-roles: [A, M, R, P]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, format: password }
+                newPassword: { type: string, format: password, minLength: 8, maxLength: 100 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request a password reset link (simulated email)
+      description: |
+        Always answers 200 (does not reveal whether the email exists). The reset link is written to
+        the API log; outside production it is also returned as `devResetUrl`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Request accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
+                      devResetUrl: { type: string, description: Development only }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '429':
+          description: Too many attempts
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /auth/reset-password/{token}:
+    post:
+      tags: [Auth]
+      summary: Set a new password with a reset token
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password, minLength: 8 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  # ---------------------------------------------------------------- Users
+  /users:
+    get:
+      tags: [Users]
+      summary: List staff accounts
+      x-roles: [A]
+      parameters:
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/Role' } }
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { $ref: '#/components/parameters/q' }
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserList' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Users]
+      summary: Create a staff account
+      description: Role `Provider` requires `providerId`. Email must be unique.
+      x-roles: [A]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /users/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Users]
+      summary: Get a staff account
+      x-roles: [A]
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Users]
+      summary: Update a staff account
+      description: Changing your own role returns 422 INVALID_TRANSITION. Duplicate email 409 DUPLICATE; provider already linked to another account 409 CONFLICT.
+      x-roles: [A]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /users/{id}/deactivate:
+    post:
+      tags: [Users]
+      summary: Deactivate an account (not yourself)
+      x-roles: [A]
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{id}/activate:
+    post:
+      tags: [Users]
+      summary: Reactivate an account
+      x-roles: [A]
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /users/{id}/reset-password:
+    post:
+      tags: [Users]
+      summary: Set a temporary password (sets mustChangePassword)
+      x-roles: [A]
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password, minLength: 8 }
+      responses:
+        '200': { $ref: '#/components/responses/UserResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Clinics
+  /clinics:
+    get:
+      tags: [Clinics]
+      summary: List clinics (non-admin users see their own clinics only)
+      x-roles: [A, M, R, P]
+      parameters:
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Clinics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Clinic' } }
+                  total: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Clinics]
+      summary: Create a clinic
+      x-roles: [A]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClinicInput' }
+      responses:
+        '201': { $ref: '#/components/responses/ClinicResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /clinics/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Clinics]
+      summary: Get a clinic
+      x-roles: [A, M, R, P]
+      x-scope: scoped
+      responses:
+        '200': { $ref: '#/components/responses/ClinicResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Clinics]
+      summary: Update a clinic
+      description: ClinicManager (own clinic) may change name, address, phone, openingHours and serviceIds only.
+      x-roles: [A, M]
+      x-scope: scoped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClinicInput' }
+      responses:
+        '200': { $ref: '#/components/responses/ClinicResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Services
+  /services:
+    get:
+      tags: [Services]
+      summary: List services
+      x-roles: [A, M, R, P]
+      parameters:
+        - { name: active, in: query, schema: { type: boolean } }
+        - name: clinicId
+          in: query
+          description: Only services offered at this clinic
+          schema: { $ref: '#/components/schemas/ObjectId' }
+      responses:
+        '200':
+          description: Services
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Service' } }
+                  total: { type: integer }
+    post:
+      tags: [Services]
+      summary: Create a service
+      x-roles: [A, M]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceInput' }
+      responses:
+        '201': { $ref: '#/components/responses/ServiceResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /services/{id}:
+    get:
+      tags: [Services]
+      summary: Get a service
+      x-roles: [A, M, R, P]
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200': { $ref: '#/components/responses/ServiceResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Services]
+      summary: Update a service
+      x-roles: [A, M]
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceInput' }
+      responses:
+        '200': { $ref: '#/components/responses/ServiceResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Cancellation reasons
+  /cancellation-reasons:
+    get:
+      tags: [CancellationReasons]
+      summary: List cancellation reasons
+      x-roles: [A, M, R, P]
+      responses:
+        '200':
+          description: Reasons
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CancellationReason' } }
+                  total: { type: integer }
+    post:
+      tags: [CancellationReasons]
+      summary: Create a cancellation reason
+      x-roles: [A]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancellationReasonInput' }
+      responses:
+        '201': { $ref: '#/components/responses/CancellationReasonResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /cancellation-reasons/{id}:
+    patch:
+      tags: [CancellationReasons]
+      summary: Update a cancellation reason
+      x-roles: [A]
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancellationReasonInput' }
+      responses:
+        '200': { $ref: '#/components/responses/CancellationReasonResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Policies
+  /policies:
+    get:
+      tags: [Policies]
+      summary: Global policy and per-clinic overrides
+      x-roles: [A, M]
+      x-scope: scoped
+      responses:
+        '200':
+          description: Policies
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      global: { $ref: '#/components/schemas/Policy' }
+                      clinics: { type: array, items: { $ref: '#/components/schemas/ClinicPolicy' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /policies/effective:
+    get:
+      tags: [Policies]
+      summary: Effective policy for a clinic (override fields if set, else global)
+      x-roles: [A, M, R, P]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+      responses:
+        '200':
+          description: '`{ data: { clinicId, ...all policy fields } }`'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Policy' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /policies/global:
+    put:
+      tags: [Policies]
+      summary: Update the global policy (partial; omitted fields keep their value)
+      x-roles: [A]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PolicyInput' }
+      responses:
+        '200': { $ref: '#/components/responses/PolicyResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /policies/clinic/{clinicId}:
+    put:
+      tags: [Policies]
+      summary: Set a clinic policy override
+      description: The body is the FULL override set. An omitted, null or empty field inherits the global value; `{}` removes every override. reminderOffsetsHours = 1-3 distinct integers 1-168 (stored in descending order).
+      x-roles: [A, M]
+      x-scope: scoped
+      parameters:
+        - name: clinicId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/ObjectId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PolicyInput' }
+      responses:
+        '200':
+          description: The clinic's policy entry
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ClinicPolicy' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Providers
+  /providers:
+    get:
+      tags: [Providers]
+      summary: List providers in scope
+      x-roles: [A, M, R, P]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { $ref: '#/components/parameters/serviceIdQuery' }
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Providers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Provider' } }
+                  total: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Providers]
+      summary: Create a provider
+      x-roles: [A, M]
+      x-scope: scoped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProviderInput' }
+      responses:
+        '201': { $ref: '#/components/responses/ProviderResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /providers/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Providers]
+      summary: Get a provider
+      x-roles: [A, M, R, P]
+      x-scope: scoped
+      responses:
+        '200': { $ref: '#/components/responses/ProviderResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Providers]
+      summary: Update a provider
+      x-roles: [A, M]
+      x-scope: scoped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProviderInput' }
+      responses:
+        '200': { $ref: '#/components/responses/ProviderResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Rosters
+  /rosters:
+    get:
+      tags: [Rosters]
+      summary: List roster templates
+      x-roles: [A, M, R, P]
+      x-scope: scoped (Provider own providerId)
+      parameters:
+        - { $ref: '#/components/parameters/providerIdQuery' }
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { $ref: '#/components/parameters/weekday' }
+        - { name: includeInactive, in: query, schema: { type: boolean } }
+      responses:
+        '200':
+          description: Roster templates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/RosterTemplate' } }
+                  total: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Rosters]
+      summary: Create a roster template (flags conflicting future appointments)
+      x-roles: [A, M, P]
+      x-scope: scoped (Provider own providerId)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RosterInput' }
+      responses:
+        '201': { $ref: '#/components/responses/RosterResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /rosters/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Rosters]
+      summary: Get a roster template
+      x-roles: [A, M, R, P]
+      x-scope: scoped (Provider own providerId)
+      responses:
+        '200':
+          description: Roster template
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/RosterTemplate' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Rosters]
+      summary: Update a roster template (flags conflicting future appointments)
+      x-roles: [A, M, P]
+      x-scope: scoped (Provider own providerId)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RosterInput' }
+      responses:
+        '200': { $ref: '#/components/responses/RosterResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Rosters]
+      summary: Soft-delete a roster template (isActive=false; flags conflicts)
+      x-roles: [A, M, P]
+      x-scope: scoped (Provider own providerId)
+      responses:
+        '200': { $ref: '#/components/responses/RosterResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /rosters/exceptions:
+    get:
+      tags: [Rosters]
+      summary: List leave / blocked-time exceptions
+      x-roles: [A, M, R, P]
+      x-scope: scoped (Provider own providerId)
+      parameters:
+        - { $ref: '#/components/parameters/providerIdQuery' }
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses:
+        '200':
+          description: Exceptions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/RosterException' } }
+                  total: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Rosters]
+      summary: Add leave or blocked time (flags conflicting future appointments, never deletes them)
+      x-roles: [A, M, P]
+      x-scope: scoped (Provider own providerId)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RosterExceptionInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/RosterException' }
+                  conflicts: { $ref: '#/components/schemas/Conflicts' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /rosters/exceptions/{id}:
+    delete:
+      tags: [Rosters]
+      summary: Remove an exception
+      x-roles: [A, M, P]
+      x-scope: scoped (Provider own providerId)
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Availability
+  /availability/slots:
+    get:
+      tags: [Availability]
+      summary: Free bookable slots for a clinic, service and day
+      x-roles: [A, M, R, P]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdRequired' }
+        - { $ref: '#/components/parameters/serviceIdRequired' }
+        - { $ref: '#/components/parameters/dateRequired' }
+        - { $ref: '#/components/parameters/providerIdQuery' }
+      responses:
+        '200':
+          description: Free slots (empty list with meta.message when none)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Slot' } }
+                  meta:
+                    type: object
+                    properties:
+                      message: { type: string, example: Clinic is closed on this day }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /availability/capacity:
+    get:
+      tags: [Availability]
+      summary: Rostered, booked and free capacity per provider for a clinic day
+      x-roles: [A, M, R, P]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdRequired' }
+        - { $ref: '#/components/parameters/dateRequired' }
+      responses:
+        '200':
+          description: Capacity
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CapacityRow' } }
+                  total: { type: integer }
+                  meta:
+                    type: object
+                    properties:
+                      date: { $ref: '#/components/schemas/Day' }
+                      slotMinutes: { type: integer, example: 15 }
+                      totals: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Patients
+  /patients:
+    get:
+      tags: [Patients]
+      summary: Search fictional patients
+      x-roles: [A, M, R]
+      parameters:
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/limit' }
+      responses:
+        '200':
+          description: Patients
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Patient' } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  limit: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Patients]
+      summary: Register a fictional patient
+      x-roles: [A, M, R]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientInput' }
+      responses:
+        '201': { $ref: '#/components/responses/PatientResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /patients/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      tags: [Patients]
+      summary: Patient with latest 20 appointments (in scope)
+      x-roles: [A, M, R]
+      responses:
+        '200':
+          description: Patient
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - { $ref: '#/components/schemas/Patient' }
+                      - type: object
+                        properties:
+                          appointments: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Patients]
+      summary: Update a fictional patient
+      x-roles: [A, M, R]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PatientInput' }
+      responses:
+        '200': { $ref: '#/components/responses/PatientResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Appointments
+  /appointments:
+    get:
+      tags: [Appointments]
+      summary: List appointments (scoped; Provider sees own only)
+      x-roles: [A, M, R, P]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { $ref: '#/components/parameters/providerIdQuery' }
+        - { name: patientId, in: query, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - name: status
+          in: query
+          description: Comma-separated statuses
+          schema: { type: string, example: 'booked,checked_in' }
+        - { $ref: '#/components/parameters/date' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+        - { name: needsReassignment, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [asc, desc] } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/limit' }
+      responses:
+        '200':
+          description: Appointments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentList' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Appointments]
+      summary: Book an appointment
+      description: |
+        Validates the slot (422 `INVALID_SLOT`: past, beyond horizon, clinic closed, outside roster,
+        in a break or exception, not on the 5-minute grid, service not offered, provider not at clinic),
+        then writes the appointment and one `SlotLock` per 5-minute tick in a MongoDB transaction.
+        A concurrent overlapping booking fails with 409 `SLOT_TAKEN` and writes nothing.
+        Schedules simulated reminders. Audited.
+      x-roles: [A, M, R]
+      x-scope: scoped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppointmentCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/AppointmentResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/SlotTaken' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /appointments/{id}:
+    get:
+      tags: [Appointments]
+      summary: Appointment with status history
+      description: Provider may read own appointments only (patient refCode + alias only); otherwise 403 + audit.
+      x-roles: [A, M, R, P]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: Appointment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    allOf:
+                      - { $ref: '#/components/schemas/Appointment' }
+                      - type: object
+                        properties:
+                          events: { type: array, items: { $ref: '#/components/schemas/AppointmentEvent' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /appointments/{id}/reschedule:
+    post:
+      tags: [Appointments]
+      summary: Reschedule (old -> rescheduled, new booked, linked both ways)
+      description: Only `booked` appointments. Atomic (one transaction). Returns the new appointment. Clears needsReassignment. Same slot checks as booking.
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [startAt]
+              properties:
+                startAt: { type: string, format: date-time }
+                providerId: { $ref: '#/components/schemas/ObjectId' }
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200': { $ref: '#/components/responses/AppointmentResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/SlotTaken' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /appointments/{id}/cancel:
+    post:
+      tags: [Appointments]
+      summary: Cancel (cancelled, or late_cancelled inside the policy window)
+      description: Only `booked` or `checked_in`. Releases slot locks in the same transaction and cancels queued reminders. Unknown reasonCode -> 400 with fields.reasonCode.
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reasonCode]
+              properties:
+                reasonCode: { type: string, example: PATIENT_REQUEST }
+                note: { type: string, maxLength: 200 }
+      responses:
+        '200': { $ref: '#/components/responses/AppointmentResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ---------------------------------------------------------------- Outcomes
+  /appointments/{id}/check-in:
+    post:
+      tags: [Outcomes]
+      summary: booked -> checked_in (sets arrivedAt)
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200': { $ref: '#/components/responses/AppointmentResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /appointments/{id}/seen:
+    post:
+      tags: [Outcomes]
+      summary: Record seenAt on a checked-in appointment (status stays checked_in; enables the average-delay KPI)
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200': { $ref: '#/components/responses/AppointmentResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /appointments/{id}/attend:
+    post:
+      tags: [Outcomes]
+      summary: Mark attended
+      description: Before the scheduled start, `overrideReason` is required (422 `OVERRIDE_REQUIRED` otherwise); the override is audited.
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                overrideReason: { type: string, maxLength: 200 }
+      responses:
+        '200': { $ref: '#/components/responses/AppointmentResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /appointments/{id}/no-show:
+    post:
+      tags: [Outcomes]
+      summary: Mark no-show (booked only, after start)
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 200 }
+      responses:
+        '200': { $ref: '#/components/responses/AppointmentResponse' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /appointments/{id}/events:
+    get:
+      tags: [Outcomes]
+      summary: Status history with actor names
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: Events, oldest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AppointmentEvent' } }
+                  total: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Notifications (added 2026-11-20)
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Own in-app notifications (every staff role; never other users')
+      parameters:
+        - { name: unread, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: '{data:[{_id,event,title,body,link,severity,createdAt,readAt}], total, unread}' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /notifications/unread-count:
+    get: { tags: [Notifications], summary: Unread count for the bell, responses: { '200': { description: '{data:{unread}}' } } }
+  /notifications/read-all:
+    post: { tags: [Notifications], summary: Mark all own notifications read, responses: { '200': { description: '{data:{updated}}' } } }
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one own notification read (404 for another user's)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: '{data: notification}' }, '404': { $ref: '#/components/responses/NotFound' } }
+  /notifications/preferences:
+    get: { tags: [Notifications], summary: 'Own channel preferences for events routed to the caller''s role (account/security emails are mandatory)', responses: { '200': { description: '{data:{events:[{event,label,group,description,inApp,email,inAppAvailable,emailAvailable,emailMandatory}]}}' } } }
+    put:
+      tags: [Notifications]
+      summary: Update own preferences
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { events: { type: array, items: { type: object, properties: { event: { type: string }, inApp: { type: boolean }, email: { type: boolean } } } } } } } } }
+      responses: { '200': { description: same shape as GET } }
+  /notifications/admin/routing:
+    get: { tags: [Notifications], summary: 'Admin: event x role x channel routing + delivery mode', responses: { '200': { description: '{data:{roles, events:[{event,label,group,description,direct,rules,defaults}], delivery:{transport,from,redirectTo,smtpHost}}}' }, '403': { $ref: '#/components/responses/Forbidden' } } }
+    put:
+      tags: [Notifications]
+      summary: 'Admin: override routing for applicable roles (400 for unknown event/role or non-applicable role)'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { rules: { type: object, additionalProperties: { type: object, additionalProperties: { type: object, properties: { inApp: { type: boolean }, email: { type: boolean } } } } } } } } } }
+      responses: { '200': { description: same shape as GET }, '400': { $ref: '#/components/responses/ValidationError' }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /notifications/admin/routing/reset:
+    post: { tags: [Notifications], summary: 'Admin: remove all overrides (back to defaults)', responses: { '200': { description: same shape as GET routing } } }
+  /notifications/admin/emails:
+    get:
+      tags: [Notifications]
+      summary: 'Admin: email log (staff + simulated patient messages)'
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [queued, sent, failed, logged, simulated, skipped] } }
+        - { name: audience, in: query, schema: { type: string, enum: [staff, patient] } }
+        - { name: event, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 200 } }
+      responses: { '200': { description: '{data:[{_id,to,audience,event,subject,status,statusReason,transport,deliveredTo,attempts,lastError,redacted,createdAt,sentAt}], total, summary:{<status>:count}}' } }
+  /notifications/admin/emails/{id}:
+    get:
+      tags: [Notifications]
+      summary: 'Admin: one email with text and html'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: '{data:{...row, text, html}}' } }
+  /notifications/admin/emails/{id}/retry:
+    post:
+      tags: [Notifications]
+      summary: 'Admin: retry a failed or skipped staff email (422 otherwise)'
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: '{data: row}' }, '422': { description: INVALID_TRANSITION } }
+  /notifications/admin/test-email:
+    post:
+      tags: [Notifications]
+      summary: 'Admin: send a test email (default: own address)'
+      requestBody: { content: { application/json: { schema: { type: object, properties: { to: { type: string, format: email } } } } } }
+      responses: { '201': { description: '{data: row}' } }
+
+  # ---------------------------------------------------------------- Unmet requests
+  /unmet-requests:
+    get:
+      tags: [UnmetRequests]
+      summary: List unmet requests
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses:
+        '200':
+          description: Unmet requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/UnmetRequest' } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  limit: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [UnmetRequests]
+      summary: Record demand that could not be booked
+      x-roles: [A, M, R]
+      x-scope: scoped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UnmetRequestInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/UnmetRequest' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Provider sessions
+  /provider/sessions:
+    get:
+      tags: [ProviderSessions]
+      summary: Provider sessions per day (patient refCode + alias only)
+      description: Provider gets own sessions; management may pass any providerId in scope. Use `date` or `from` + `to`.
+      x-roles: [A, M, P]
+      x-scope: scoped (Provider own providerId)
+      parameters:
+        - { $ref: '#/components/parameters/date' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+        - { $ref: '#/components/parameters/providerIdQuery' }
+      responses:
+        '200':
+          description: Sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ProviderSessions' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Reminders
+  /reminders:
+    get:
+      tags: [Reminders]
+      summary: Simulated reminder queue with summary counts
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters:
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ReminderStatus' } }
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+        - { name: appointmentId, in: query, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/limit' }
+      responses:
+        '200':
+          description: Reminders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Reminder' } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  limit: { type: integer }
+                  summary:
+                    type: object
+                    properties:
+                      queued: { type: integer }
+                      sent_simulated: { type: integer }
+                      failed: { type: integer }
+                      cancelled: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reminders/run:
+    post:
+      tags: [Reminders]
+      summary: Process due reminders now (simulated send)
+      x-roles: [A, M]
+      responses:
+        '200':
+          description: Run result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      processed: { type: integer }
+                      sent: { type: integer }
+                      failed: { type: integer }
+                      cancelled: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /reminders/{id}/retry:
+    post:
+      tags: [Reminders]
+      summary: Re-queue a failed reminder
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: Reminder
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Reminder' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ---------------------------------------------------------------- Dashboard
+  /dashboard/operational:
+    get:
+      tags: [Dashboard]
+      summary: Operational dashboard for one clinic and day
+      description: Without clinicId, a non-admin user gets their first assigned clinic (data.clinic says which). Date defaults to today.
+      x-roles: [A, M, R]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { $ref: '#/components/parameters/date' }
+      responses:
+        '200':
+          description: Dashboard
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/OperationalDashboard' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Analytics
+  /analytics/definitions:
+    get:
+      tags: [Analytics]
+      summary: KPI definitions (formula, numerator, denominator, exclusions)
+      x-roles: [A, M]
+      responses:
+        '200':
+          description: Definitions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/KpiDefinition' } }
+                  meta: { type: object, additionalProperties: true }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /analytics/kpis:
+    get:
+      tags: [Analytics]
+      summary: KPIs for the filters
+      x-roles: [A, M]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdCsv' }
+        - { $ref: '#/components/parameters/serviceIdQuery' }
+        - { $ref: '#/components/parameters/providerIdQuery' }
+        - { $ref: '#/components/parameters/weekday' }
+        - { $ref: '#/components/parameters/leadTimeBand' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses:
+        '200':
+          description: KPIs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Kpis' }
+                  filters: { $ref: '#/components/schemas/KpiFilters' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /analytics/trend:
+    get:
+      tags: [Analytics]
+      summary: KPI trend by week or month
+      x-roles: [A, M]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdCsv' }
+        - { $ref: '#/components/parameters/serviceIdQuery' }
+        - { $ref: '#/components/parameters/providerIdQuery' }
+        - { $ref: '#/components/parameters/weekday' }
+        - { $ref: '#/components/parameters/leadTimeBand' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+        - name: granularity
+          in: query
+          schema: { type: string, enum: [week, month], default: week }
+      responses:
+        '200':
+          description: Trend rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/KpiRow' } }
+                  granularity: { type: string, enum: [week, month] }
+                  filters: { $ref: '#/components/schemas/KpiFilters' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /analytics/breakdown:
+    get:
+      tags: [Analytics]
+      summary: KPIs broken down by one dimension
+      x-roles: [A, M]
+      x-scope: scoped
+      parameters:
+        - name: dimension
+          in: query
+          required: true
+          schema: { type: string, enum: [weekday, service, provider, clinic, leadTimeBand] }
+        - { $ref: '#/components/parameters/clinicIdCsv' }
+        - { $ref: '#/components/parameters/serviceIdQuery' }
+        - { $ref: '#/components/parameters/providerIdQuery' }
+        - { $ref: '#/components/parameters/weekday' }
+        - { $ref: '#/components/parameters/leadTimeBand' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses:
+        '200':
+          description: Breakdown rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/KpiRow' } }
+                  dimension: { type: string }
+                  filters: { $ref: '#/components/schemas/KpiFilters' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /analytics/compare:
+    get:
+      tags: [Analytics]
+      summary: Two clinics side by side with the same definitions
+      x-roles: [A, M]
+      x-scope: scoped (both clinics)
+      parameters:
+        - { name: clinicA, in: query, required: true, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - { name: clinicB, in: query, required: true, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses:
+        '200':
+          description: Comparison
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      clinicA:
+                        type: object
+                        properties:
+                          clinic: { $ref: '#/components/schemas/ClinicRef' }
+                          kpis: { $ref: '#/components/schemas/Kpis' }
+                      clinicB:
+                        type: object
+                        properties:
+                          clinic: { $ref: '#/components/schemas/ClinicRef' }
+                          kpis: { $ref: '#/components/schemas/Kpis' }
+                      definitions: { type: array, items: { $ref: '#/components/schemas/KpiDefinition' } }
+                  filters: { $ref: '#/components/schemas/KpiFilters' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /analytics/drilldown:
+    get:
+      tags: [Analytics]
+      summary: Appointments behind a KPI
+      x-roles: [A, M]
+      x-scope: scoped
+      parameters:
+        - name: kpi
+          in: query
+          schema: { type: string, enum: [no_show, cancelled, late_cancelled, attended, all], default: all }
+        - { $ref: '#/components/parameters/clinicIdCsv' }
+        - { $ref: '#/components/parameters/serviceIdQuery' }
+        - { $ref: '#/components/parameters/providerIdQuery' }
+        - { $ref: '#/components/parameters/weekday' }
+        - { $ref: '#/components/parameters/leadTimeBand' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/limit' }
+      responses:
+        '200':
+          description: Appointments behind the KPI, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/AppointmentList' }
+                  - type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      kpi: { type: string }
+                      filters: { $ref: '#/components/schemas/KpiFilters' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /analytics/export.csv:
+    get:
+      tags: [Analytics]
+      summary: Download matching appointments as CSV (one row per appointment)
+      description: Same filters and period rule as `/analytics/kpis`. Used by `analysis/scenario_check.py`.
+      x-roles: [A, M]
+      x-scope: scoped
+      parameters:
+        - { $ref: '#/components/parameters/clinicIdCsv' }
+        - { $ref: '#/components/parameters/serviceIdQuery' }
+        - { $ref: '#/components/parameters/providerIdQuery' }
+        - { $ref: '#/components/parameters/weekday' }
+        - { $ref: '#/components/parameters/leadTimeBand' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses:
+        '200':
+          description: CSV file
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- Scenarios
+  /scenarios/preview:
+    post:
+      tags: [Scenarios]
+      summary: Estimate a capacity scenario against a baseline (not saved)
+      description: Every result carries the label "Estimate - not a verified clinical improvement." Overbooking is "Simulation only".
+      x-roles: [A, M]
+      x-scope: scoped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScenarioRequest' }
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ScenarioResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /scenarios:
+    get:
+      tags: [Scenarios]
+      summary: Saved scenarios in scope
+      x-roles: [A, M]
+      x-scope: scoped
+      responses:
+        '200':
+          description: Scenarios
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Scenario' } }
+                  total: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Scenarios]
+      summary: Compute and save a scenario
+      x-roles: [A, M]
+      x-scope: scoped
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ScenarioRequest' }
+                - type: object
+                  required: [name]
+                  properties:
+                    name: { type: string, maxLength: 120 }
+      responses:
+        '201':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Scenario' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /scenarios/{id}:
+    get:
+      tags: [Scenarios]
+      summary: Get a saved scenario
+      x-roles: [A, M]
+      x-scope: scoped
+      parameters: [{ $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: Scenario
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Scenario' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Audit
+  /audit:
+    get:
+      tags: [Audit]
+      summary: Audit events (Admin all; ClinicManager own clinics)
+      x-roles: [A, M]
+      x-scope: scoped
+      parameters:
+        - { name: action, in: query, schema: { type: string, example: access.denied } }
+        - { name: outcome, in: query, schema: { type: string, enum: [success, denied, failure] } }
+        - { name: actorUserId, in: query, schema: { $ref: '#/components/schemas/ObjectId' } }
+        - { $ref: '#/components/parameters/clinicIdQuery' }
+        - { name: entityType, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/limit' }
+      responses:
+        '200':
+          description: Audit events, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/AuditEvent' } }
+                  total: { type: integer }
+                  page: { type: integer }
+                  limit: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /audit/actions:
+    get:
+      tags: [Audit]
+      summary: Distinct audit action names (for filters)
+      x-roles: [A, M]
+      responses:
+        '200':
+          description: Actions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { type: string } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: lc_token
+      description: httpOnly JWT cookie set by POST /auth/login (8-hour session).
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Same token as the cookie; used by tests and API clients.
+
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ObjectId' }
+    q:
+      name: q
+      in: query
+      description: Free-text search
+      schema: { type: string }
+    page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 25 }
+    clinicIdQuery:
+      name: clinicId
+      in: query
+      schema: { $ref: '#/components/schemas/ObjectId' }
+    clinicIdRequired:
+      name: clinicId
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/ObjectId' }
+    clinicIdCsv:
+      name: clinicId
+      in: query
+      description: One clinic id or several, comma-separated. Omit for all clinics in scope.
+      schema: { type: string }
+    serviceIdQuery:
+      name: serviceId
+      in: query
+      schema: { $ref: '#/components/schemas/ObjectId' }
+    serviceIdRequired:
+      name: serviceId
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/ObjectId' }
+    providerIdQuery:
+      name: providerId
+      in: query
+      schema: { $ref: '#/components/schemas/ObjectId' }
+    date:
+      name: date
+      in: query
+      description: Local day (YYYY-MM-DD). Default today.
+      schema: { $ref: '#/components/schemas/Day' }
+    dateRequired:
+      name: date
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/Day' }
+    from:
+      name: from
+      in: query
+      description: Period start, inclusive (YYYY-MM-DD or ISO date-time)
+      schema: { type: string }
+    to:
+      name: to
+      in: query
+      description: Period end, inclusive day (YYYY-MM-DD) or exclusive instant (ISO date-time)
+      schema: { type: string }
+    weekday:
+      name: weekday
+      in: query
+      description: 0 = Sunday ... 6 = Saturday (weekday of the scheduled start)
+      schema: { type: integer, minimum: 0, maximum: 6 }
+    leadTimeBand:
+      name: leadTimeBand
+      in: query
+      schema: { $ref: '#/components/schemas/LeadTimeBand' }
+
+  responses:
+    Ok:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+    ValidationError:
+      description: 400 VALIDATION_ERROR (with field messages)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Unauthenticated:
+      description: 401 UNAUTHENTICATED (no, invalid or expired session)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Forbidden:
+      description: 403 FORBIDDEN (wrong role or outside clinic scope). An access.denied audit event is written.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: 404 NOT_FOUND
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Conflict:
+      description: 409 CONFLICT or DUPLICATE (unique value already exists)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    SlotTaken:
+      description: 409 SLOT_TAKEN (another booking holds an overlapping slot for this provider; nothing was written)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Unprocessable:
+      description: 422 INVALID_SLOT, INVALID_TRANSITION or OVERRIDE_REQUIRED (business rule)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    UserResponse:
+      description: User
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/User' }
+    ClinicResponse:
+      description: Clinic
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/Clinic' }
+    ServiceResponse:
+      description: Service
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/Service' }
+    CancellationReasonResponse:
+      description: Cancellation reason
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/CancellationReason' }
+    PolicyResponse:
+      description: Policy
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/Policy' }
+    ProviderResponse:
+      description: Provider
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/Provider' }
+    RosterResponse:
+      description: Roster template with the appointments flagged by the change
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/RosterTemplate' }
+              conflicts: { $ref: '#/components/schemas/Conflicts' }
+    PatientResponse:
+      description: Patient
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/Patient' }
+    AppointmentResponse:
+      description: Appointment DTO
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: '#/components/schemas/Appointment' }
+
+  schemas:
+    ObjectId:
+      type: string
+      pattern: '^[0-9a-fA-F]{24}$'
+      example: 665f1c2ab4d9a83f0c1e2d3a
+    Day:
+      type: string
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      example: '2026-11-20'
+    HHMM:
+      type: string
+      pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+      example: '09:30'
+    Role:
+      type: string
+      enum: [Admin, ClinicManager, Receptionist, Provider]
+    AppointmentStatus:
+      type: string
+      enum: [booked, checked_in, attended, cancelled, late_cancelled, no_show, rescheduled]
+    ReminderStatus:
+      type: string
+      enum: [queued, sent_simulated, failed, cancelled]
+    ReminderChannel:
+      type: string
+      enum: [email_sim, sms_sim]
+    LeadTimeBand:
+      type: string
+      enum: [same_day, '1_7', '8_14', '15_30', '31_plus']
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, SLOT_TAKEN, CONFLICT, DUPLICATE,
+                     INVALID_SLOT, INVALID_TRANSITION, OVERRIDE_REQUIRED, ACCOUNT_INACTIVE, ACCOUNT_LOCKED,
+                     RATE_LIMITED, SERVER_ERROR]
+            message: { type: string, example: This slot was just taken. Choose another time. }
+            fields:
+              type: object
+              additionalProperties: { type: string }
+              example: { startAt: Not on the 5-minute grid }
+
+    ClinicRef:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        code: { type: string }
+        name: { type: string }
+
+    # ---- users
+    User:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        id: { $ref: '#/components/schemas/ObjectId' }
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        jobTitle: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        clinicIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        clinics:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { $ref: '#/components/schemas/ObjectId' }
+              code: { type: string }
+              name: { type: string }
+        providerId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true }
+        provider:
+          type: object
+          nullable: true
+          properties:
+            id: { $ref: '#/components/schemas/ObjectId' }
+            code: { type: string }
+            displayName: { type: string }
+            specialty: { type: string }
+        isActive: { type: boolean }
+        mustChangePassword: { type: boolean }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    UserList:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/User' } }
+        total: { type: integer }
+    UserCreate:
+      type: object
+      required: [name, email, role]
+      description: password is required only when sendWelcomeEmail is false. Response adds meta.welcomeEmail.status.
+      properties:
+        name: { type: string, maxLength: 80 }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        clinicIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        phone: { type: string, maxLength: 30 }
+        jobTitle: { type: string, maxLength: 80 }
+        password: { type: string, format: password, minLength: 8, description: 'Optional when sendWelcomeEmail is true (the user sets it from a 72 h single-use link)' }
+        sendWelcomeEmail: { type: boolean, default: true }
+    UserUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80 }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/Role' }
+        clinicIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        phone: { type: string, maxLength: 30 }
+        jobTitle: { type: string, maxLength: 80 }
+
+    # ---- master data
+    OpeningHours:
+      type: object
+      required: [weekday, open, close]
+      properties:
+        weekday: { type: integer, minimum: 0, maximum: 6, description: 0 = Sunday }
+        open: { $ref: '#/components/schemas/HHMM' }
+        close: { $ref: '#/components/schemas/HHMM' }
+    Clinic:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        code: { type: string, example: HV }
+        name: { type: string, example: Hillview }
+        address: { type: string }
+        phone: { type: string }
+        openingHours: { type: array, items: { $ref: '#/components/schemas/OpeningHours' } }
+        serviceIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        services: { type: array, items: { $ref: '#/components/schemas/Service' } }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ClinicInput:
+      type: object
+      properties:
+        code: { type: string, description: Admin only }
+        name: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        openingHours: { type: array, items: { $ref: '#/components/schemas/OpeningHours' } }
+        serviceIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        isActive: { type: boolean, description: Admin only }
+    Service:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        code: { type: string }
+        name: { type: string }
+        durationMin: { type: integer, minimum: 5, maximum: 240 }
+        color: { type: string, example: '#2E7D32' }
+        isActive: { type: boolean }
+    ServiceInput:
+      type: object
+      properties:
+        code: { type: string }
+        name: { type: string }
+        durationMin: { type: integer, minimum: 5, maximum: 240 }
+        color: { type: string }
+        isActive: { type: boolean }
+    CancellationReason:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        code: { type: string, example: PATIENT_REQUEST }
+        label: { type: string, example: Patient request }
+        isActive: { type: boolean }
+    CancellationReasonInput:
+      type: object
+      properties:
+        code: { type: string }
+        label: { type: string }
+        isActive: { type: boolean }
+    Policy:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        clinicId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true, description: null = global }
+        lateCancelWindowHours: { type: number, minimum: 0, maximum: 168, default: 24 }
+        reminderOffsetsHours: { type: array, items: { type: number }, default: [48, 24] }
+        bookingHorizonDays: { type: integer, minimum: 1, maximum: 365, default: 56 }
+        noShowGraceMinutes: { type: integer, minimum: 0, maximum: 240, default: 15 }
+        slotGranularityMin: { type: integer, enum: [5] }
+        defaultReminderChannel: { $ref: '#/components/schemas/ReminderChannel' }
+        updatedAt: { type: string, format: date-time }
+    ClinicPolicy:
+      type: object
+      properties:
+        clinicId: { $ref: '#/components/schemas/ObjectId' }
+        clinic: { $ref: '#/components/schemas/ClinicRef' }
+        overrides: { type: object, additionalProperties: true, description: Only the overridden fields }
+        effective: { $ref: '#/components/schemas/Policy' }
+        updatedAt: { type: string, format: date-time }
+        updatedBy: { $ref: '#/components/schemas/ObjectId' }
+    PolicyInput:
+      type: object
+      properties:
+        lateCancelWindowHours: { type: number, minimum: 0, maximum: 168 }
+        reminderOffsetsHours: { type: array, items: { type: number } }
+        bookingHorizonDays: { type: integer, minimum: 1, maximum: 365 }
+        noShowGraceMinutes: { type: integer, minimum: 0, maximum: 240 }
+        defaultReminderChannel: { $ref: '#/components/schemas/ReminderChannel' }
+
+    # ---- providers and rosters
+    Provider:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        code: { type: string }
+        displayName: { type: string, example: Dr A. Rahman }
+        specialty: { type: string }
+        clinicIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        serviceIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        userId: { $ref: '#/components/schemas/ObjectId' }
+        clinics: { type: array, items: { $ref: '#/components/schemas/ClinicRef' } }
+        services: { type: array, items: { $ref: '#/components/schemas/Service' } }
+        isActive: { type: boolean }
+    ProviderInput:
+      type: object
+      properties:
+        code: { type: string }
+        displayName: { type: string }
+        specialty: { type: string }
+        clinicIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        serviceIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        isActive: { type: boolean }
+    Break:
+      type: object
+      required: [start, end]
+      properties:
+        start: { $ref: '#/components/schemas/HHMM' }
+        end: { $ref: '#/components/schemas/HHMM' }
+        label: { type: string, default: Break }
+    RosterTemplate:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        clinicId: { $ref: '#/components/schemas/ObjectId' }
+        weekday: { type: integer, minimum: 0, maximum: 6 }
+        start: { $ref: '#/components/schemas/HHMM' }
+        end: { $ref: '#/components/schemas/HHMM' }
+        breaks: { type: array, items: { $ref: '#/components/schemas/Break' } }
+        serviceIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        slotCapacity: { type: integer, enum: [1] }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: string, format: date-time, nullable: true }
+        effectiveFromDate: { $ref: '#/components/schemas/Day' }
+        effectiveToDate: { type: string, nullable: true }
+        weekdayName: { type: string }
+        provider: { type: object, additionalProperties: true }
+        clinic: { $ref: '#/components/schemas/ClinicRef' }
+        isActive: { type: boolean }
+    RosterInput:
+      type: object
+      required: [providerId, clinicId, weekday, start, end, effectiveFrom]
+      properties:
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        clinicId: { $ref: '#/components/schemas/ObjectId' }
+        weekday: { type: integer, minimum: 0, maximum: 6 }
+        start: { $ref: '#/components/schemas/HHMM' }
+        end: { $ref: '#/components/schemas/HHMM' }
+        breaks: { type: array, items: { $ref: '#/components/schemas/Break' } }
+        serviceIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        effectiveFrom: { type: string, description: YYYY-MM-DD or ISO date-time }
+        effectiveTo: { type: string, nullable: true }
+    RosterException:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        clinicId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true, description: null = all clinics }
+        type: { type: string, enum: [leave, blocked] }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        reason: { type: string, maxLength: 200 }
+    RosterExceptionInput:
+      type: object
+      required: [providerId, type, startAt, endAt]
+      properties:
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        clinicId: { $ref: '#/components/schemas/ObjectId' }
+        type: { type: string, enum: [leave, blocked] }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        reason: { type: string, maxLength: 200 }
+    Conflicts:
+      type: object
+      description: Future booked/checked-in appointments flagged needsReassignment by this change (never deleted)
+      properties:
+        flagged: { type: integer }
+        appointmentIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+        cleared: { type: integer, description: Previously flagged appointments that fit the roster again (flag removed) }
+        clearedIds: { type: array, items: { $ref: '#/components/schemas/ObjectId' } }
+    Slot:
+      type: object
+      properties:
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        providerName: { type: string }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+    CapacityRow:
+      type: object
+      properties:
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        providerName: { type: string }
+        rosteredMinutes: { type: number }
+        bookedMinutes: { type: number }
+        freeMinutes: { type: number }
+        freeSlots: { type: integer, description: 15-minute equivalents }
+        slotMinutes: { type: integer, example: 15 }
+
+    # ---- patients and appointments
+    Patient:
+      type: object
+      description: Fictional patient reference. No clinical data.
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        refCode: { type: string, pattern: '^PT-\d{4,6}$', example: PT-1042 }
+        alias: { type: string, example: Blue Heron }
+        simEmail: { type: string, description: Simulated, never emailed }
+        simPhone: { type: string, description: Simulated, never messaged }
+        preferredChannel: { $ref: '#/components/schemas/ReminderChannel' }
+        reminderOptIn: { type: boolean }
+        homeClinicId: { $ref: '#/components/schemas/ObjectId' }
+        homeClinic: { $ref: '#/components/schemas/ClinicRef' }
+        isActive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    PatientInput:
+      type: object
+      required: [alias]
+      properties:
+        refCode: { type: string, pattern: '^PT-\d{4,6}$', description: Auto-generated when omitted }
+        alias: { type: string, maxLength: 80 }
+        simEmail: { type: string }
+        simPhone: { type: string }
+        preferredChannel: { $ref: '#/components/schemas/ReminderChannel' }
+        reminderOptIn: { type: boolean }
+        homeClinicId: { $ref: '#/components/schemas/ObjectId' }
+    Appointment:
+      type: object
+      description: Appointment DTO returned by every endpoint that returns appointments.
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        refCode: { type: string, example: AP-000123 }
+        status: { $ref: '#/components/schemas/AppointmentStatus' }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        bookedAt: { type: string, format: date-time }
+        arrivedAt: { type: string, format: date-time, nullable: true }
+        seenAt: { type: string, format: date-time, nullable: true }
+        cancelledAt: { type: string, format: date-time, nullable: true }
+        cancelReasonCode: { type: string, nullable: true }
+        cancelNote: { type: string, nullable: true }
+        attendedOverrideReason: { type: string, nullable: true }
+        needsReassignment: { type: boolean }
+        reassignmentReason: { type: string, nullable: true }
+        reminderCoverage: { type: boolean }
+        rescheduledFromId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true }
+        rescheduledToId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true }
+        notes: { type: string, nullable: true, description: Administrative only }
+        clinic: { $ref: '#/components/schemas/ClinicRef' }
+        provider:
+          type: object
+          properties:
+            _id: { $ref: '#/components/schemas/ObjectId' }
+            code: { type: string }
+            displayName: { type: string }
+        service:
+          type: object
+          properties:
+            _id: { $ref: '#/components/schemas/ObjectId' }
+            code: { type: string }
+            name: { type: string }
+            durationMin: { type: integer }
+            color: { type: string }
+        patient:
+          type: object
+          properties:
+            _id: { $ref: '#/components/schemas/ObjectId' }
+            refCode: { type: string }
+            alias: { type: string }
+    AppointmentList:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+    AppointmentCreate:
+      type: object
+      required: [clinicId, providerId, serviceId, patientId, startAt]
+      properties:
+        clinicId: { $ref: '#/components/schemas/ObjectId' }
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        serviceId: { $ref: '#/components/schemas/ObjectId' }
+        patientId: { $ref: '#/components/schemas/ObjectId' }
+        startAt: { type: string, format: date-time, description: On the 5-minute grid; endAt = startAt + service duration }
+        notes: { type: string, maxLength: 200 }
+    AppointmentEvent:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        appointmentId: { $ref: '#/components/schemas/ObjectId' }
+        fromStatus: { type: string, nullable: true }
+        toStatus: { type: string }
+        actorUserId: { $ref: '#/components/schemas/ObjectId' }
+        actorRole: { type: string }
+        actorName: { type: string }
+        actor:
+          type: object
+          nullable: true
+          properties:
+            _id: { $ref: '#/components/schemas/ObjectId' }
+            name: { type: string }
+            role: { type: string }
+        reason: { type: string }
+        meta: { type: object, additionalProperties: true }
+        occurredAt: { type: string, format: date-time }
+    UnmetRequest:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        clinicId: { $ref: '#/components/schemas/ObjectId' }
+        serviceId: { $ref: '#/components/schemas/ObjectId' }
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        clinic: { $ref: '#/components/schemas/ClinicRef' }
+        service: { type: object, additionalProperties: true }
+        provider: { type: object, additionalProperties: true }
+        createdBy: { type: object, additionalProperties: true }
+        requestedDate: { type: string, format: date-time }
+        reason: { type: string, enum: [no_slot, provider_unavailable, outside_hours, other] }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
+    UnmetRequestInput:
+      type: object
+      required: [clinicId, serviceId, requestedDate, reason]
+      properties:
+        clinicId: { $ref: '#/components/schemas/ObjectId' }
+        serviceId: { $ref: '#/components/schemas/ObjectId' }
+        providerId: { $ref: '#/components/schemas/ObjectId' }
+        requestedDate: { type: string, description: YYYY-MM-DD or ISO date-time }
+        reason: { type: string, enum: [no_slot, provider_unavailable, outside_hours, other] }
+        note: { type: string, maxLength: 200 }
+
+    # ---- provider sessions
+    ProviderSessions:
+      type: object
+      properties:
+        provider:
+          type: object
+          properties:
+            _id: { $ref: '#/components/schemas/ObjectId' }
+            code: { type: string }
+            displayName: { type: string }
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { $ref: '#/components/schemas/Day' }
+              weekday: { type: integer }
+              exceptions:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type: { type: string, enum: [leave, blocked] }
+                    startAt: { type: string, format: date-time }
+                    endAt: { type: string, format: date-time }
+                    reason: { type: string }
+              blocks:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    clinic: { $ref: '#/components/schemas/ClinicRef' }
+                    start: { $ref: '#/components/schemas/HHMM' }
+                    end: { $ref: '#/components/schemas/HHMM' }
+                    breaks: { type: array, items: { $ref: '#/components/schemas/Break' } }
+              appointments:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    _id: { $ref: '#/components/schemas/ObjectId' }
+                    startAt: { type: string, format: date-time }
+                    endAt: { type: string, format: date-time }
+                    status: { $ref: '#/components/schemas/AppointmentStatus' }
+                    arrivedAt: { type: string, format: date-time, nullable: true }
+                    service:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        durationMin: { type: integer }
+                        color: { type: string }
+                    patient:
+                      type: object
+                      description: Minimum necessary - reference code and alias only
+                      properties:
+                        refCode: { type: string }
+                        alias: { type: string }
+                    clinic:
+                      type: object
+                      properties:
+                        name: { type: string }
+
+    # ---- reminders
+    Reminder:
+      type: object
+      description: Simulated reminder. Never sent to a real person.
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        appointmentId: { $ref: '#/components/schemas/ObjectId' }
+        patientId: { $ref: '#/components/schemas/ObjectId' }
+        clinicId: { $ref: '#/components/schemas/ObjectId' }
+        channel: { $ref: '#/components/schemas/ReminderChannel' }
+        offsetHours: { type: number }
+        scheduledFor: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/ReminderStatus' }
+        sentAt: { type: string, format: date-time, nullable: true }
+        failureReason: { type: string, nullable: true }
+        message: { type: string }
+        attempts: { type: integer }
+        appointment: { type: object, additionalProperties: true, description: '_id, refCode, startAt' }
+        patient: { type: object, additionalProperties: true, description: 'refCode, alias' }
+        clinic: { $ref: '#/components/schemas/ClinicRef' }
+
+    # ---- dashboard
+    OperationalDashboard:
+      type: object
+      properties:
+        date: { $ref: '#/components/schemas/Day' }
+        clinic: { $ref: '#/components/schemas/ClinicRef' }
+        counts:
+          type: object
+          properties:
+            total: { type: integer }
+            booked: { type: integer }
+            checked_in: { type: integer }
+            attended: { type: integer }
+            cancelled: { type: integer }
+            late_cancelled: { type: integer }
+            no_show: { type: integer }
+            rescheduled: { type: integer }
+        expectedDemand:
+          type: object
+          properties:
+            booked: { type: integer, description: Active appointments (booked + checked_in + attended) }
+            awaitingArrival: { type: integer, description: Still booked }
+            expectedNoShows: { type: number, description: awaitingArrival x trailing 90-day no-show rate }
+            expectedAttendance: { type: number }
+            trailingNoShowRate:
+              allOf: [{ $ref: '#/components/schemas/Rate' }]
+              description: Same definition, the 90 days before the selected day (adds `days`)
+            historicUnmetPerDay: { type: number, description: Unmet requests in the previous 30 days / 30 }
+            unmetToday: { type: integer }
+        capacity:
+          type: object
+          properties:
+            rosteredMinutes: { type: number, description: Available minutes, net of breaks and exceptions }
+            availableMinutes: { type: number }
+            grossRosteredMinutes: { type: number }
+            breakMinutes: { type: number }
+            exceptionMinutes: { type: number }
+            bookedMinutes: { type: number }
+            unusedMinutes: { type: number }
+            unusedSlots: { type: integer }
+            slotMinutes: { type: integer, example: 15 }
+        cancellations: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+        followUps:
+          type: object
+          properties:
+            needsReassignment: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+            noShowSuggestions: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+            failedReminders: { type: array, items: { $ref: '#/components/schemas/Reminder' } }
+            total: { type: integer }
+        upcoming: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+        byHour:
+          type: array
+          items:
+            type: object
+            properties:
+              hour: { type: integer, minimum: 0, maximum: 23 }
+              label: { type: string, example: '09:00' }
+              booked: { type: integer }
+              capacitySlots: { type: integer }
+
+    # ---- analytics
+    Rate:
+      type: object
+      properties:
+        value: { type: number, nullable: true, description: 'Fraction 0..1, 4 decimals; null when denominator is 0' }
+        numerator: { type: number }
+        denominator: { type: number }
+    Kpis:
+      type: object
+      properties:
+        noShowRate: { $ref: '#/components/schemas/Rate' }
+        utilisation: { $ref: '#/components/schemas/Rate' }
+        cancellationRate: { $ref: '#/components/schemas/Rate' }
+        lateCancellationRate: { $ref: '#/components/schemas/Rate' }
+        medianLeadTimeDays:
+          type: object
+          properties:
+            value: { type: number, nullable: true }
+            n: { type: integer }
+        unusedCapacity:
+          type: object
+          properties:
+            minutes: { type: number }
+            slots: { type: integer, description: 15-minute slot equivalents }
+            availableMinutes: { type: number }
+            bookedMinutes: { type: number }
+        averageDelayMinutes:
+          type: object
+          properties:
+            value: { type: number, nullable: true }
+            n: { type: integer }
+        totals:
+          type: object
+          properties:
+            appointments: { type: integer, description: Excludes rescheduled }
+            attended: { type: integer }
+            noShow: { type: integer }
+            cancelled: { type: integer }
+            lateCancelled: { type: integer }
+            checkedIn: { type: integer }
+            booked: { type: integer }
+            rescheduled: { type: integer }
+        reminderSplit:
+          type: object
+          description: No-show rate with and without a sent reminder (descriptive only)
+          additionalProperties: true
+        capacity:
+          type: object
+          properties:
+            availableMinutes: { type: number }
+            rosteredMinutes: { type: number }
+            breakMinutes: { type: number }
+            exceptionMinutes: { type: number }
+            slots: { type: integer }
+        period:
+          type: object
+          properties:
+            from: { $ref: '#/components/schemas/Day' }
+            to: { $ref: '#/components/schemas/Day' }
+    KpiFilters:
+      type: object
+      properties:
+        clinicIds: { type: array, nullable: true, items: { $ref: '#/components/schemas/ObjectId' } }
+        serviceId: { type: string, nullable: true }
+        providerId: { type: string, nullable: true }
+        weekday: { type: integer, nullable: true }
+        leadTimeBand: { type: string, nullable: true }
+        from: { $ref: '#/components/schemas/Day' }
+        to: { $ref: '#/components/schemas/Day' }
+    KpiRow:
+      type: object
+      description: One trend period or one breakdown group with the same rate blocks as Kpis
+      properties:
+        period: { type: string, description: 'Trend only: 2026-W46 or 2026-11' }
+        from: { $ref: '#/components/schemas/Day' }
+        to: { $ref: '#/components/schemas/Day' }
+        key: { type: string, description: 'Breakdown only: group key' }
+        label: { type: string }
+        appointments: { type: integer, description: Non-rescheduled }
+        total: { type: integer }
+        attended: { type: integer }
+        noShow: { type: integer }
+        cancelled: { type: integer }
+        lateCancelled: { type: integer }
+        availableMinutes: { type: number }
+        attendedMinutes: { type: number }
+        noShowRate: { $ref: '#/components/schemas/Rate' }
+        utilisation: { $ref: '#/components/schemas/Rate' }
+        cancellationRate: { $ref: '#/components/schemas/Rate' }
+        lateCancellationRate: { $ref: '#/components/schemas/Rate' }
+      additionalProperties: true
+    KpiDefinition:
+      type: object
+      properties:
+        key: { type: string, example: noShowRate }
+        label: { type: string, example: No-show rate }
+        formula: { type: string, example: no_show / (attended + no_show) }
+        numerator: { type: string }
+        denominator: { type: string }
+        exclusions: { type: string }
+        unit: { type: string, enum: [ratio, days, minutes] }
+
+    # ---- scenarios
+    ScenarioAssumptions:
+      type: object
+      properties:
+        reminderCoveragePct: { type: number, minimum: 0, maximum: 100 }
+        appointmentLengthByService:
+          type: object
+          description: serviceId -> minutes
+          additionalProperties: { type: integer, minimum: 5, maximum: 240 }
+        reservedSlotsPct: { type: number, minimum: 0, maximum: 50 }
+        overbookingPct: { type: number, minimum: 0, maximum: 20, description: Simulation only }
+    ScenarioRequest:
+      type: object
+      required: [baselineFrom, baselineTo, assumptions]
+      properties:
+        clinicId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true, description: Omit for all clinics in scope }
+        baselineFrom: { $ref: '#/components/schemas/Day' }
+        baselineTo: { $ref: '#/components/schemas/Day' }
+        assumptions: { $ref: '#/components/schemas/ScenarioAssumptions' }
+    ScenarioResult:
+      type: object
+      properties:
+        baseline: { type: object, additionalProperties: true }
+        results: { type: object, additionalProperties: true }
+        deltas: { type: object, additionalProperties: true }
+        label: { type: string, example: Estimate - not a verified clinical improvement. }
+        simulationOnly: { type: boolean, description: true when overbookingPct > 0 }
+        simulationLabel: { type: string, example: Simulation only - overbooking is never applied to real bookings. }
+        assumptions: { $ref: '#/components/schemas/ScenarioAssumptions' }
+        notes: { type: array, items: { type: string } }
+    Scenario:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        name: { type: string }
+        clinicId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true }
+        baselineFrom: { type: string, format: date-time }
+        baselineTo: { type: string, format: date-time }
+        assumptions: { $ref: '#/components/schemas/ScenarioAssumptions' }
+        baseline: { type: object, additionalProperties: true }
+        results: { type: object, additionalProperties: true }
+        deltas: { type: object, additionalProperties: true }
+        notes: { type: array, items: { type: string } }
+        simulationOnly: { type: boolean }
+        clinic: { allOf: [{ $ref: '#/components/schemas/ClinicRef' }], nullable: true }
+        label: { type: string }
+        createdBy: { $ref: '#/components/schemas/ObjectId' }
+        createdAt: { type: string, format: date-time }
+
+    # ---- audit
+    AuditEvent:
+      type: object
+      properties:
+        _id: { $ref: '#/components/schemas/ObjectId' }
+        actorUserId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true }
+        actorEmail: { type: string }
+        actorRole: { type: string }
+        action: { type: string, example: appointment.cancel }
+        entityType: { type: string }
+        entityId: { type: string }
+        clinicId: { allOf: [{ $ref: '#/components/schemas/ObjectId' }], nullable: true }
+        outcome: { type: string, enum: [success, denied, failure] }
+        details: { type: object, additionalProperties: true }
+        ip: { type: string }
+        occurredAt: { type: string, format: date-time }
+        actor: { type: object, nullable: true, additionalProperties: true }
+        clinic: { allOf: [{ $ref: '#/components/schemas/ClinicRef' }], nullable: true }

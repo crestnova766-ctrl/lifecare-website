@@ -1,0 +1,12 @@
+# Never send secrets or local artefacts into the image build context.
+node_modules
+npm-debug.log*
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+tests
+uploads
+reports
+coverage

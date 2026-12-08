@@ -1,0 +1,84 @@
+# LifeCare CI: backend tests against a MongoDB 7 single-node replica set, and a frontend production build.
+name: CI
+
+on:
+  push:
+    branches: [main, "lifecare/**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 22: `node --test "tests/**/*.test.js"` (npm test) needs glob support (Node >= 21).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # Booking uses transactions, so tests need a replica set. GitHub service containers cannot pass
+      # `--replSet`, so start mongo:7 directly and initiate a single-node set reachable at localhost:27017.
+      - name: Start MongoDB 7 replica set
+        working-directory: .
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do
+            docker exec mongo mongosh --quiet --eval "db.adminCommand('ping').ok" >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec mongo mongosh --quiet --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"
+          for i in $(seq 1 30); do
+            if docker exec mongo mongosh --quiet --eval "quit(db.hello().isWritablePrimary ? 0 : 1)"; then
+              echo "MongoDB replica set primary is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MongoDB replica set did not become primary"
+          docker logs mongo
+          exit 1
+
+      - run: npm ci
+
+      - name: npm test
+        run: npm test
+        env:
+          NODE_ENV: test
+          TEST_MONGO_BASE: mongodb://localhost:27017
+          TZ: Asia/Dhaka
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # --legacy-peer-deps: the lockfile pairs React 19 with packages that still declare React <= 18 peers.
+      - run: npm ci --legacy-peer-deps
+
+      - name: Production build
+        run: npm run build
+        env:
+          CI: "false"

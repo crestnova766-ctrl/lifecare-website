@@ -1,0 +1,83 @@
+# LifeCare: one-command local stack (MongoDB replica set + API + web).
+# Usage (see docs/lifecare/DOCKER.md):
+#   echo "JWT_SECRET=$(openssl rand -hex 48)" > .env      # once, next to this file
+#   docker compose up -d --build                           # http://localhost:5173
+#   docker compose --profile seed run --rm seed            # load demo data (password LifeCare@2026)
+# Untested locally: Docker is not installed on the development machine.
+
+x-api-env: &api-env
+  # Plain-HTTP local stack, so default to development: production marks the session cookie Secure (HTTPS only;
+  # Safari rejects it on http://localhost) and hides the simulated password-reset link. Use production behind HTTPS.
+  NODE_ENV: ${LIFECARE_NODE_ENV:-development}
+  PORT: "5001"
+  MONGO_URI: mongodb://mongo:27017/lifecare?replicaSet=rs0
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env next to docker-compose.yml}
+  CLIENT_URL: ${LIFECARE_CLIENT_URL:-http://localhost:5173}
+  LIFECARE_ENABLE_JOBS: ${LIFECARE_ENABLE_JOBS:-true}
+  TZ: ${LIFECARE_TZ:-Asia/Dhaka}
+
+services:
+  mongo:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo-data:/data/db
+    # Booking uses MongoDB transactions, which need a replica set. The healthcheck initiates the
+    # single-node set on first start and reports healthy only once this node is the writable primary.
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    image: lifecare-api:local
+    environment: *api-env
+    ports:
+      - "5001:5001"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5001/api/v1/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    image: lifecare-web:local
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # One-off: docker compose --profile seed run --rm seed
+  # Wipes and reloads the LifeCare collections in the "lifecare" database with fictional demo data.
+  seed:
+    profiles: ["seed"]
+    build: ./backend
+    image: lifecare-api:local
+    command: ["npm", "run", "seed"]
+    environment:
+      <<: *api-env
+      LIFECARE_ENABLE_JOBS: "false"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  mongo-data:

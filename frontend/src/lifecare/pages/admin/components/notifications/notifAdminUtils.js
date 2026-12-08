@@ -1,0 +1,58 @@
+// Labels and colours for the admin notification screens.
+
+export const ROLES = ["Admin", "ClinicManager", "Receptionist", "Provider"];
+
+// Email log statuses (CONTRACT.md addendum A).
+export const EMAIL_STATUS = {
+  queued: { label: "Queued", color: "info", help: "Waiting to be handed to the mail server." },
+  sent: { label: "Sent", color: "success", help: "Accepted by the mail server." },
+  failed: { label: "Failed", color: "error", help: "Delivery failed. You can retry it." },
+  logged: { label: "Stored (outbox)", color: "default", help: "Outbox mode: stored here, not emailed." },
+  simulated: { label: "Simulated", color: "secondary", help: "Patient message: simulated, never sent." },
+  skipped: { label: "Skipped", color: "warning", help: "Not sent: demo address domain or no address." },
+};
+export const EMAIL_STATUS_KEYS = Object.keys(EMAIL_STATUS);
+
+export const statusMeta = (s) => EMAIL_STATUS[s] || { label: s || "Unknown", color: "default", help: "" };
+
+export const AUDIENCE_LABELS = { staff: "Staff", patient: "Patient" };
+
+export const TRANSPORT_LABELS = {
+  outbox: "Outbox only (nothing leaves the server)",
+  smtp: "SMTP (real email)",
+};
+
+// Example .env block shown on the delivery tab. Values are placeholders, never real secrets.
+export const ENV_EXAMPLE = [
+  "EMAIL_TRANSPORT=smtp",
+  "SMTP_HOST=smtp.gmail.com",
+  "SMTP_PORT=587",
+  "SMTP_SECURE=false",
+  "SMTP_USER=you@example.com",
+  "SMTP_PASS=your-app-password",
+  'EMAIL_FROM="LifeCare <you@example.com>"',
+  "# Optional: send every staff email to one inbox (useful with demo accounts)",
+  "EMAIL_REDIRECT_TO=you@example.com",
+].join("\n");
+
+export function groupEvents(events) {
+  const groups = [];
+  const byName = new Map();
+  (events || []).forEach((ev) => {
+    const name = ev.group || "Other";
+    if (!byName.has(name)) {
+      const g = { name, events: [] };
+      byName.set(name, g);
+      groups.push(g);
+    }
+    byName.get(name).events.push(ev);
+  });
+  return groups;
+}
+
+export function fmtWhen(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
