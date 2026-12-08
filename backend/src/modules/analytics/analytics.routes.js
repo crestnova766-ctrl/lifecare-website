@@ -204,7 +204,7 @@ router.get("/export.csv", validate(filtersSchema, "query"), asyncHandler(async (
   meta("LifeCare analytics export", "fictional demonstration data");
   meta("generatedAt", new Date().toISOString());
   meta("period", d.from, d.to);
-  meta("clinics", f.clinicIds ? f.clinicIds.map((id) => cMap.get(id)?.name || id).join("; ") : "All clinics in scope");
+  meta("clinics", f.clinicIds ? f.clinicIds.map((id) => cMap.get(id)?.name || id).join("; ") : "All my clinics");
   meta("service", filterServiceName);
   meta("provider", filterProviderName);
   meta("weekday", f.weekday === null ? "All" : WEEKDAY_LABELS[f.weekday]);

@@ -81,10 +81,10 @@ function ProviderDialog({ open, provider, clinics, services, onClose, onSaved })
           error={Boolean(err("displayName"))} helperText={err("displayName") || "Shown on schedules, e.g. Dr A. Rahman"} />
       </Box>
       <TextField label="Specialty / role" value={form.specialty} onChange={set("specialty")}
-        error={Boolean(err("specialty"))} helperText={err("specialty") || "Administrative label only, e.g. General practice, Nurse"} />
+        error={Boolean(err("specialty"))} helperText={err("specialty") || "For staff only, e.g. General practice, Nurse"} />
       <EntityMultiSelect label="Clinics" required options={clinicOptions} value={form.clinicIds}
         onChange={(clinicIds) => setForm((f) => ({ ...f, clinicIds }))}
-        error={err("clinicIds")} helperText="Clinics where this provider can be rostered" />
+        error={err("clinicIds")} helperText="Clinics where this provider works" />
       <EntityMultiSelect label="Services" options={serviceOptions} value={form.serviceIds}
         onChange={(serviceIds) => setForm((f) => ({ ...f, serviceIds }))}
         getLabel={(s) => `${s.code} - ${s.name}${s.durationMin ? ` (${s.durationMin} min)` : ""}`}
@@ -137,7 +137,7 @@ export default function ProvidersTab({ providers, clinics, services, loading, er
       </Box>
       {error && <ErrorAlert error={error} onRetry={reload} />}
       {loading && !providers.length ? <LoadingBlock /> : providers.length === 0 && !error ? (
-        <EmptyState title="No providers yet" message="Add providers, then build their weekly rosters."
+        <EmptyState title="No providers yet" message="Add providers, then set their weekly working hours."
           action={<Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true, provider: null })}>New provider</Button>} />
       ) : providers.length > 0 ? (
         <SimpleTable ariaLabel="Providers" columns={columns} rows={providers}

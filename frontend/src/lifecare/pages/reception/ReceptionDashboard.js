@@ -96,7 +96,7 @@ function LoadCard({ dash }) {
   const cap = dash?.capacity || {};
   const cancellations = (counts.cancelled || 0) + (counts.late_cancelled || 0);
   return (
-    <SoftCard title="Today's load" subtitle="Booked appointments against capacity, per hour">
+    <SoftCard title="Today's load" subtitle="Booked appointments and free slots, hour by hour">
       <Box
         sx={{
           display: "grid",
@@ -106,7 +106,7 @@ function LoadCard({ dash }) {
         }}
       >
         <MiniStat
-          label="Unused slots"
+          label="Free slots"
           value={cap.unusedSlots ?? 0}
           hint={cap.unusedMinutes != null ? `${minutesLabel(cap.unusedMinutes)} free` : undefined}
         />
@@ -124,7 +124,7 @@ function LoadCard({ dash }) {
         <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
           <Box sx={{ width: 14, height: 0, borderTop: "2px dashed rgba(41, 45, 50, 0.35)" }} />
           <Typography variant="caption" color="text.secondary">
-            Capacity slots
+            Available slots
           </Typography>
         </Stack>
       </Stack>
@@ -149,11 +149,11 @@ function NeedsAttention({ followUps, onReview }) {
       {total ? (
         <Box component="ul" sx={{ m: 0, pl: 2.25, "& li": { mb: 0.5 } }}>
           <li>{plural(needs, "appointment")} to rebook (provider unavailable)</li>
-          <li>{plural(noShows, "possible no-show")} past the grace period</li>
+          <li>{plural(noShows, "possible no-show")} (not arrived after the start time)</li>
           <li>{plural(failed, "failed reminder")}</li>
         </Box>
       ) : (
-        <Typography variant="body1">Nothing to follow up. Every appointment fits the roster and reminders went out.</Typography>
+        <Typography variant="body1">Nothing to follow up. Every appointment fits the clinicians' hours and all reminders went out.</Typography>
       )}
     </HighlightPanel>
   );

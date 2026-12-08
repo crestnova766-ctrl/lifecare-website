@@ -40,7 +40,7 @@ export default function MasterDataPage() {
 
   return (
     <Box>
-      <PageHeader title="Master data" subtitle="Clinics, services, providers and cancellation reasons used across LifeCare" />
+      <PageHeader title="Clinics and services" subtitle="The clinics, services, providers and cancellation reasons that every other screen uses" />
       <Box sx={{ mb: 2.5, maxWidth: "100%", display: "inline-flex", bgcolor: "background.paper", borderRadius: "999px", p: 0.5, boxShadow: brand.cardShadow }}>
         <Tabs
           value={tab}
@@ -48,7 +48,7 @@ export default function MasterDataPage() {
           variant="scrollable"
           scrollButtons="auto"
           allowScrollButtonsMobile
-          aria-label="Master data sections"
+          aria-label="Clinics and services sections"
           sx={{
             minHeight: 40,
             "& .MuiTabs-indicator": { display: "none" },

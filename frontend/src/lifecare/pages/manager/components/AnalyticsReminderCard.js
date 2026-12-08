@@ -30,7 +30,7 @@ function Side({ title, data, color }) {
         {fmtRate(r)}
       </Typography>
       <Typography variant="caption" color="text.secondary">
-        {isNum(n) && isNum(d) ? `${fmtNumber(n)} no-shows / ${fmtNumber(d)} eligible` : "No eligible appointments"}
+        {isNum(n) && isNum(d) ? `${fmtNumber(n)} missed out of ${fmtNumber(d)}` : "No appointments to compare"}
       </Typography>
     </Box>
   );
@@ -63,7 +63,7 @@ export default function AnalyticsReminderCard({ split }) {
         </Typography>
       )}
       <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-        Observed association in the filtered period (reminders are simulated). It is not a verified causal effect.
+        This shows what happened in the chosen period. It does not prove that reminders caused the difference (and in this demo reminders are not really sent).
       </Typography>
     </Paper>
   );

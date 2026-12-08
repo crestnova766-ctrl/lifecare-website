@@ -123,7 +123,7 @@ function DayCard({ day, today }) {
         </Box>
       ) : (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          No rostered session on this day.
+          Not working this day.
         </Typography>
       )}
       {(day.exceptions || []).map((x) => (
@@ -250,8 +250,8 @@ export default function MySessionsPage() {
       </Box>
 
       <KpiGrid>
-        <KpiCard label="Sessions" value={summary.sessions} hint="Rostered blocks" icon={<ViewTimelineRoundedIcon fontSize="small" />} />
-        <KpiCard label="Booked" value={summary.booked} hint="Excludes cancelled" icon={<EventNoteRoundedIcon fontSize="small" />} />
+        <KpiCard label="Sessions" value={summary.sessions} hint="Working periods" icon={<ViewTimelineRoundedIcon fontSize="small" />} />
+        <KpiCard label="Booked" value={summary.booked} hint="Not counting cancelled" icon={<EventNoteRoundedIcon fontSize="small" />} />
         <KpiCard
           label="Checked in"
           value={summary.checkedIn}
@@ -285,7 +285,7 @@ export default function MySessionsPage() {
               {visibleDays.length === 0 ? (
                 <EmptyState
                   title={range === "week" ? "No sessions this week" : "No sessions on this day"}
-                  message="You have no rostered sessions or appointments in this period."
+                  message="You are not working and have no appointments in this period."
                 />
               ) : (
                 visibleDays.map((d) => <DayCard key={d.date} day={d} today={today} />)
@@ -320,7 +320,7 @@ export default function MySessionsPage() {
         )
       )}
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2 }}>
-        Patients are shown by reference code and alias only. Reception manages bookings and arrivals.
+        For privacy, patients are shown by patient number and name only. Reception handles bookings and arrivals.
       </Typography>
     </Box>
   );

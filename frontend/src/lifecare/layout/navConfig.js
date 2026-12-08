@@ -28,7 +28,7 @@ export const NAV_GROUPS = [
     label: "Administration",
     items: [
       { path: "/admin/users", label: "Users", icon: ManageAccountsRoundedIcon, roles: admin },
-      { path: "/admin/master-data", label: "Master data", icon: CategoryRoundedIcon, roles: admin },
+      { path: "/admin/master-data", label: "Clinics and services", icon: CategoryRoundedIcon, roles: admin },
       { path: "/admin/policies", label: "Policies", icon: PolicyRoundedIcon, roles: admin },
       { path: "/admin/audit", label: "Audit log", icon: ReceiptLongRoundedIcon, roles: audit },
       { path: "/admin/notifications", label: "Notifications", icon: MarkEmailUnreadRoundedIcon, roles: admin },

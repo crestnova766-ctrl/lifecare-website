@@ -369,12 +369,12 @@ export function notifyRemindersFailed({ clinicId, count }) {
       entityId: clinicId,
       build: () => ({
         title: `${count} reminder${count === 1 ? "" : "s"} failed`,
-        body: `${count} simulated reminder${count === 1 ? "" : "s"} for ${clinic?.name || "your clinic"} could not be delivered. Retry them from the reminders queue.`,
+        body: `${count} reminder${count === 1 ? "" : "s"} for ${clinic?.name || "your clinic"} could not be delivered. You can try again from the Reminders page.`,
         link: "/manager/reminders",
         severity: "error",
         email: {
           subject: `${count} reminder${count === 1 ? "" : "s"} failed at ${clinic?.name || "your clinic"}`,
-          paragraphs: [`${count} simulated reminder${count === 1 ? "" : "s"} could not be delivered.`, "Open the reminders queue to retry them."],
+          paragraphs: [`${count} reminder${count === 1 ? "" : "s"} could not be delivered.`, "Open the Reminders page to try again."],
           action: { label: "Open reminders", url: "/manager/reminders" },
         },
       }),

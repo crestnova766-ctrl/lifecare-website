@@ -43,6 +43,7 @@ import PortalSetupPage from "./lifecare/customer/PortalSetupPage";
 import PortalHomePage from "./lifecare/customer/PortalHomePage";
 import PortalBookPage from "./lifecare/customer/PortalBookPage";
 import PortalAppointmentsPage from "./lifecare/customer/PortalAppointmentsPage";
+import HomePage from "./lifecare/pages/home/HomePage";
 
 const { admin, audit, management, frontDesk, provider } = ROLE_GROUPS;
 
@@ -78,9 +79,17 @@ function RoleHome() {
   return <Navigate to={user ? homePathFor(user.role) : "/login"} replace />;
 }
 
+// "/" : public home page for visitors; signed-in staff go straight to their own dashboard.
+function HomeGate() {
+  const { user, loading } = useAuth();
+  if (loading) return <FullPageLoader />;
+  return user ? <Navigate to={homePathFor(user.role)} replace /> : <HomePage />;
+}
+
 function AppRoutes() {
   return (
     <Routes>
+      <Route path="/" element={<HomeGate />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
@@ -103,7 +112,6 @@ function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route index element={<RoleHome />} />
         {APP_ROUTES.map((r) => (
           <Route
             key={r.path}

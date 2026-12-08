@@ -44,7 +44,7 @@ function SavedScenarioDialog({ scenario, onClose, services, clinics }) {
     ? clinicLabel(data.clinic)
     : data?.clinicId
     ? clinicLabel(clinics.find((c) => idOf(c) === idOf(data.clinicId))) || "Clinic"
-    : "All clinics in scope";
+    : "All my clinics";
   return (
     <Dialog open={Boolean(scenario)} onClose={onClose} fullWidth maxWidth="md" fullScreen={fullScreen} aria-labelledby="saved-scenario-title">
       <DialogTitle id="saved-scenario-title">{data?.name || "Saved scenario"}</DialogTitle>
@@ -56,7 +56,7 @@ function SavedScenarioDialog({ scenario, onClose, services, clinics }) {
               {clinicName} | Created by {data.createdBy?.name || "unknown user"}
               {data.createdAt ? ` on ${fmtDateTime(data.createdAt)}` : ""}
             </Typography>
-            <ScenarioResults result={data} services={services} title="Saved comparison against baseline" />
+            <ScenarioResults result={data} services={services} title="Saved comparison with the real past period" />
           </>
         )}
         {!data && res.loading && <LoadingBlock />}
@@ -121,7 +121,7 @@ export default function ScenariosPage() {
   const runPreview = async () => {
     setFormError("");
     if (!periodValid) {
-      setFormError("Choose a valid baseline period (From on or before To).");
+      setFormError("Choose a valid past period to compare with (From on or before To).");
       return;
     }
     const badLength = services.find((s) => lengthError(form.lengths[idOf(s)] ?? s.durationMin));
@@ -165,7 +165,7 @@ export default function ScenariosPage() {
     <Box>
       <PageHeader
         title="Capacity scenarios"
-        subtitle="Compare baseline capacity with changes in reminder coverage, appointment length, reserved slots and controlled overbooking."
+        subtitle="Try 'what if' changes (more reminders, different appointment lengths, slots kept free, small overbooking) and see the likely effect. Nothing real changes."
       />
 
       <Alert severity="info" icon={<ScienceOutlinedIcon />} sx={{ mb: 2 }}>
@@ -205,7 +205,7 @@ export default function ScenariosPage() {
               {!preview.result && !preview.busy && !preview.error && (
                 <EmptyState
                   title="No preview yet"
-                  message="Adjust the assumptions and select Preview to compare the scenario against the baseline period."
+                  message="Change the settings and select Preview to compare with what really happened in the chosen period."
                 />
               )}
               {preview.result && (

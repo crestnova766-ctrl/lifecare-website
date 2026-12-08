@@ -65,7 +65,7 @@ export default function BookingPatientStep({ patient, onSelect, defaultClinicId 
               {patient.refCode} - {patient.alias}
             </Typography>
             <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: "wrap", rowGap: 1 }}>
-              <Chip size="small" label={CHANNEL_LABELS[patient.preferredChannel] || "Email (simulated)"} />
+              <Chip size="small" label={CHANNEL_LABELS[patient.preferredChannel] || "Email"} />
               <Chip
                 size="small"
                 color={patient.reminderOptIn === false ? "default" : "success"}
@@ -109,7 +109,7 @@ export default function BookingPatientStep({ patient, onSelect, defaultClinicId 
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "flex-start" }}>
         <TextField
           label="Search patients"
-          placeholder="Reference code (PT-0001) or alias"
+          placeholder="Patient number (PT-0001) or name"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           fullWidth
@@ -142,8 +142,8 @@ export default function BookingPatientStep({ patient, onSelect, defaultClinicId 
       {!loading && !error && results.length === 0 && (
         <Alert severity="info" variant="outlined">
           {q.trim()
-            ? `No patients match "${q.trim()}". Check the reference code, or register a new fictional patient.`
-            : "No patients yet. Register a new fictional patient."}
+            ? `No patients match "${q.trim()}". Check the patient number, or register a new patient.`
+            : "No patients yet. Register a new patient."}
         </Alert>
       )}
       {results.length > 0 && (

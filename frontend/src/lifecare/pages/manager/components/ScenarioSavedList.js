@@ -19,7 +19,7 @@ import { summariseAssumptions } from "./ScenarioResults";
 export default function ScenarioSavedList({ rows, loading, error, onRetry, onView, services, clinics, selectedId }) {
   const clinicName = (s) => {
     if (s.clinic) return clinicLabel(s.clinic);
-    if (!s.clinicId) return "All clinics in scope";
+    if (!s.clinicId) return "All my clinics";
     return clinicLabel(clinics.find((c) => idOf(c) === idOf(s.clinicId))) || "Clinic";
   };
   return (
@@ -31,7 +31,7 @@ export default function ScenarioSavedList({ rows, loading, error, onRetry, onVie
       {loading && !rows.length ? (
         <LoadingBlock />
       ) : !rows.length ? (
-        <EmptyState compact sx={{ m: 2, mt: 0 }} title="No saved scenarios yet" message="Preview a scenario, give it a name and save it to keep a traceable comparison." />
+        <EmptyState compact sx={{ m: 2, mt: 0 }} title="No saved scenarios yet" message="Preview a what-if, give it a name and save it to keep a record of the comparison." />
       ) : (
         <TableContainer sx={{ overflowX: "auto", position: "relative" }}>
           <Table size="small" aria-label="Saved scenarios" sx={{ minWidth: 760 }}>
@@ -39,7 +39,7 @@ export default function ScenarioSavedList({ rows, loading, error, onRetry, onVie
               <TableRow>
                 <TableCell>Name</TableCell>
                 <TableCell>Clinic</TableCell>
-                <TableCell>Baseline period</TableCell>
+                <TableCell>Compared with</TableCell>
                 <TableCell>Assumptions</TableCell>
                 <TableCell>Created</TableCell>
                 <TableCell align="right">

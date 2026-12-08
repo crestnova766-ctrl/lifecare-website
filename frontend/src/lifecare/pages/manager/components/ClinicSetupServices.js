@@ -99,7 +99,7 @@ function AddServiceDialog({ open, onClose, onCreated }) {
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
               error={!!err("name")}
-              helperText={err("name") || "Appointment type shown to staff (no clinical detail)"}
+              helperText={err("name") || "Appointment type shown to staff (no medical details)"}
               required
               fullWidth
             />
@@ -109,7 +109,7 @@ function AddServiceDialog({ open, onClose, onCreated }) {
               value={form.durationMin}
               onChange={(e) => set("durationMin", e.target.value)}
               error={!!err("durationMin")}
-              helperText={err("durationMin") || "Slot length in minutes (5-240, multiple of 5)"}
+              helperText={err("durationMin") || "Length in minutes (5-240, in steps of 5)"}
               slotProps={{
                 htmlInput: { min: 5, max: 240, step: 5 },
                 input: { endAdornment: <InputAdornment position="end">min</InputAdornment> },
@@ -221,9 +221,9 @@ export default function ClinicSetupServices({ clinic, services, onClinicSaved, o
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Only ticked services can be booked at this clinic. Duration is the slot length used for every booking of that
-        service: a longer duration means fewer appointments per rostered hour. Durations are shared by all clinics and
-        apply to new bookings; existing appointments keep their times.
+        Only ticked services can be booked at this clinic. Duration is how long each appointment of that service lasts:
+        longer appointments mean fewer patients per working hour. Durations are the same at every clinic and apply to
+        new bookings; existing appointments keep their times.
       </Typography>
       {error ? (
         <Box sx={{ mb: 2 }}>

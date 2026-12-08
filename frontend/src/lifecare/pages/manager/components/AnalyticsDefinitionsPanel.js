@@ -23,7 +23,7 @@ function Row({ term, children }) {
 }
 
 /** Expandable list of KPI definitions (numerator, denominator, exclusions). */
-export default function AnalyticsDefinitionsPanel({ definitions, defaultExpanded = false, title = "KPI definitions" }) {
+export default function AnalyticsDefinitionsPanel({ definitions, defaultExpanded = false, title = "How each figure is worked out" }) {
   const defs = definitions && definitions.length ? definitions : DEFAULT_DEFINITIONS;
   return (
     <Accordion defaultExpanded={defaultExpanded} elevation={1} disableGutters sx={{ mt: 2.5, borderRadius: "22px !important", "&::before": { display: "none" }, overflow: "hidden", px: { xs: 0.5, sm: 1 } }}>
@@ -33,7 +33,7 @@ export default function AnalyticsDefinitionsPanel({ definitions, defaultExpanded
       </AccordionSummary>
       <AccordionDetails id="kpi-definitions-content">
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          Every figure uses these definitions. Appointments are included when their scheduled start falls inside the selected period.
+          Every figure follows these rules. An appointment counts if its date is inside the chosen period.
         </Typography>
         <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" } }}>
           {defs.map((d) => (
@@ -47,7 +47,7 @@ export default function AnalyticsDefinitionsPanel({ definitions, defaultExpanded
                 {d.name}
               </Typography>
               {d.description && (
-                <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1, fontFamily: "monospace" }}>
+                <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
                   {d.description}
                 </Typography>
               )}
@@ -55,9 +55,9 @@ export default function AnalyticsDefinitionsPanel({ definitions, defaultExpanded
                 component="dl"
                 sx={{ m: 0, display: "grid", gridTemplateColumns: { xs: "1fr", sm: "110px 1fr" }, columnGap: 1.5, rowGap: 0.5 }}
               >
-                <Row term="Numerator">{d.numerator}</Row>
-                <Row term="Denominator">{d.denominator}</Row>
-                <Row term="Exclusions">{d.exclusions}</Row>
+                <Row term="Counts">{d.numerator}</Row>
+                <Row term="Out of">{d.denominator}</Row>
+                <Row term="Not included">{d.exclusions}</Row>
               </Box>
             </Box>
           ))}

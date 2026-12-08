@@ -38,7 +38,7 @@ const STATUS_META = [
 ];
 
 export const BY_HOUR_VIEWS = [
-  { value: "both", label: "Booked vs capacity" },
+  { value: "both", label: "Booked and available" },
   { value: "booked", label: "Booked only" },
   { value: "free", label: "Free slots" },
 ];
@@ -50,16 +50,16 @@ export function OpsByHourChart({ byHour, view = "both", height = 280 }) {
   const rows = (Array.isArray(byHour) ? byHour : []).map((r) => {
     const booked = Number(r.booked) || 0;
     const capacity = Number(r.capacitySlots) || 0;
-    return { hour: hourLabel(r.hour), Booked: booked, "Capacity (slots)": capacity, "Free slots": Math.max(0, capacity - booked) };
+    return { hour: hourLabel(r.hour), Booked: booked, "Slots available": capacity, "Free slots": Math.max(0, capacity - booked) };
   });
-  const hasData = rows.some((r) => r.Booked > 0 || r["Capacity (slots)"] > 0);
+  const hasData = rows.some((r) => r.Booked > 0 || r["Slots available"] > 0);
   if (!hasData) return <ChartEmpty message="No rostered capacity or bookings for this day." height={height} />;
   const totalBooked = rows.reduce((s, r) => s + r.Booked, 0);
-  const totalCap = rows.reduce((s, r) => s + r["Capacity (slots)"], 0);
+  const totalCap = rows.reduce((s, r) => s + r["Slots available"], 0);
   return (
     <Box
       role="img"
-      aria-label={`Bookings versus capacity by hour: ${totalBooked} booked against ${totalCap} capacity slots across ${rows.length} hours.`}
+      aria-label={`Bookings and free slots by hour: ${totalBooked} booked out of ${totalCap} slots across ${rows.length} hours.`}
       sx={{ width: "100%", height }}
     >
       <ResponsiveContainer width="100%" height="100%">
@@ -72,7 +72,7 @@ export function OpsByHourChart({ byHour, view = "both", height = 280 }) {
           <YAxis allowDecimals={false} {...yAxisProps} width={36} />
           <Tooltip content={<DarkTooltip />} cursor={cursorProps} />
           {view === "both" ? (
-            <Area dataKey="Capacity (slots)" {...areaProps(chartColors.grey, "ops-capacity")} strokeDasharray="6 6" strokeWidth={2} />
+            <Area dataKey="Slots available" {...areaProps(chartColors.grey, "ops-capacity")} strokeDasharray="6 6" strokeWidth={2} />
           ) : null}
           {view === "both" || view === "booked" ? <Area dataKey="Booked" {...areaProps(chartColors.accent, "ops-booked")} /> : null}
           {view === "free" ? <Area dataKey="Free slots" {...areaProps(chartColors.teal, "ops-free")} /> : null}
@@ -85,12 +85,12 @@ export function OpsByHourChart({ byHour, view = "both", height = 280 }) {
 export function OpsByHourLegend({ view = "both" }) {
   const items =
     view === "free"
-      ? [{ label: "Free slots (capacity minus booked)", color: chartColors.teal }]
+      ? [{ label: "Free slots (available minus booked)", color: chartColors.teal }]
       : view === "booked"
         ? [{ label: "Booked", color: chartColors.accent }]
         : [
             { label: "Booked", color: chartColors.accent },
-            { label: "Capacity (slots)", color: chartColors.grey, dashed: true },
+            { label: "Slots available", color: chartColors.grey, dashed: true },
           ];
   return (
     <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap" }}>

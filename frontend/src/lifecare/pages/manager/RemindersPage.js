@@ -73,7 +73,7 @@ export default function RemindersPage() {
     setActionError(null);
     try {
       await api.post(`/reminders/${row._id}/retry`, {});
-      setToast("Reminder queued again. It is processed within a minute.");
+      setToast("Reminder will be tried again within a minute.");
       list.reload();
     } catch (err) {
       setActionError(err);
@@ -86,7 +86,7 @@ export default function RemindersPage() {
     <Box>
       <PageHeader
         title="Reminders"
-        subtitle="Queue of appointment reminders by clinic and date"
+        subtitle="Upcoming and past appointment reminders by clinic and date"
         actions={
           canRun && (
             <Button variant="contained" startIcon={<PlayArrowIcon />} onClick={runNow} disabled={running}>
@@ -97,12 +97,12 @@ export default function RemindersPage() {
       />
 
       <Alert severity="success" icon={<InfoOutlinedIcon />} variant="outlined" sx={{ mb: 2 }}>
-        Simulated reminders - no messages are sent to real people.
+        Demo mode: reminders are recorded here, but no real email or SMS is sent.
       </Alert>
 
       {runResult && (
         <Alert severity="success" onClose={() => setRunResult(null)} sx={{ mb: 2 }}>
-          Processed {plural(runResult.processed || 0, "due reminder")}: {runResult.sent || 0} sent (simulated),{" "}
+          Processed {plural(runResult.processed || 0, "due reminder")}: {runResult.sent || 0} sent (demo),{" "}
           {runResult.failed || 0} failed.
         </Alert>
       )}

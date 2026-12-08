@@ -209,7 +209,7 @@ export default function AppointmentDetailPage() {
           </Typography>
           {!canChange && (
             <Typography variant="body2" color="text.secondary">
-              No further actions - this appointment is {statusLabel(appt.status).toLowerCase()}.
+              This appointment is closed ({statusLabel(appt.status).toLowerCase()}). No further actions.
             </Typography>
           )}
           <OutcomeActions appointment={appt} onChanged={onChanged} size="medium" />
@@ -249,10 +249,10 @@ export default function AppointmentDetailPage() {
               )}
             </Field>
             <Field label="Booked at">
-              {appt.bookedAt ? `${fmtDateTime(appt.bookedAt)} (lead time ${leadTimeLabel(appt.bookedAt, appt.startAt).toLowerCase()})` : "-"}
+              {appt.bookedAt ? `${fmtDateTime(appt.bookedAt)} (${leadTimeLabel(appt.bookedAt, appt.startAt) === "Same day" ? "same day" : `${leadTimeLabel(appt.bookedAt, appt.startAt)} ahead`})` : "-"}
             </Field>
-            <Field label="Reminder coverage">
-              {appt.reminderCoverage ? "Simulated reminder sent" : "No reminder sent yet"}
+            <Field label="Reminder">
+              {appt.reminderCoverage ? "Sent (demo)" : "Not sent yet"}
             </Field>
             <Field label="Arrived">{appt.arrivedAt ? fmtDateTime(appt.arrivedAt) : "-"}</Field>
             <Field label="Seen">
@@ -267,7 +267,7 @@ export default function AppointmentDetailPage() {
                 {appt.cancelNote ? ` (${appt.cancelNote})` : ""}
               </Field>
             )}
-            {appt.attendedOverrideReason && <Field label="Attended override reason">{appt.attendedOverrideReason}</Field>}
+            {appt.attendedOverrideReason && <Field label="Why marked attended early">{appt.attendedOverrideReason}</Field>}
             {appt.rescheduledFromId && (
               <Field label="Rescheduled from">
                 <Link component={RouterLink} to={`/appointments/${appt.rescheduledFromId}`}>
@@ -286,7 +286,7 @@ export default function AppointmentDetailPage() {
           {appt.notes && (
             <>
               <Divider sx={{ my: 2 }} />
-              <Field label="Administrative notes">{appt.notes}</Field>
+              <Field label="Notes">{appt.notes}</Field>
             </>
           )}
         </Section>

@@ -147,11 +147,11 @@ export async function enqueueEmail({ to, toUserId = null, patientId = null, audi
     transport: cfg.transport, status: "queued", attempts: 0,
   };
   if (!deliverableAudience(audience)) {
-    Object.assign(doc, { status: "simulated", transport: "none", statusReason: "Patient message: simulated only, never sent" });
+    Object.assign(doc, { status: "simulated", transport: "none", statusReason: "Message to a patient: demo only, never sent" });
   } else if (!address) {
     Object.assign(doc, { status: "skipped", transport: "none", statusReason: "No email address on file" });
   } else if (cfg.transport !== "smtp") {
-    Object.assign(doc, { status: "logged", statusReason: "Outbox mode: stored in the email log, not sent" });
+    Object.assign(doc, { status: "logged", statusReason: "Practice mode: saved in the Email log, not sent" });
     if (sensitive && env.nodeEnv === "production") Object.assign(doc, redactLinks(doc));
   } else if (isReservedAddress(address) && !cfg.redirectTo) {
     Object.assign(doc, { status: "skipped", statusReason: "Demo address (reserved domain). Set EMAIL_REDIRECT_TO to deliver demo emails to one inbox." });
@@ -168,11 +168,11 @@ export async function enqueueEmail({ to, toUserId = null, patientId = null, audi
 export async function deliverEmail(msg) {
   const cfg = emailConfig();
   if (!deliverableAudience(msg.audience)) {
-    await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "simulated", transport: "none", statusReason: "Patient message: simulated only, never sent" }, $unset: { lockedAt: 1 } });
+    await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "simulated", transport: "none", statusReason: "Message to a patient: demo only, never sent" }, $unset: { lockedAt: 1 } });
     return "simulated";
   }
   if (cfg.transport !== "smtp") {
-    await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "logged", transport: "outbox", statusReason: "Outbox mode: stored in the email log, not sent" }, $unset: { lockedAt: 1 } });
+    await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "logged", transport: "outbox", statusReason: "Practice mode: saved in the Email log, not sent" }, $unset: { lockedAt: 1 } });
     return "logged";
   }
   const redirect = cfg.redirectTo || null;

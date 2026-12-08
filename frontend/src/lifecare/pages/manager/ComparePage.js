@@ -231,7 +231,7 @@ export default function ComparePage() {
     <Box>
       <PageHeader
         title="Compare clinics"
-        subtitle="Two clinics side by side for the same period, using identical KPI definitions."
+        subtitle="Two clinics side by side for the same period, measured the same way."
       />
 
       <Paper elevation={1} sx={{ ...SOFT_CARD, mb: 2.5 }} component="section" aria-label="Comparison settings">
@@ -254,8 +254,8 @@ export default function ComparePage() {
       {lookups.error && <ErrorAlert error={lookups.error} />}
 
       <Alert severity="info" sx={{ mb: 2 }}>
-        Both clinics use identical KPI definitions (see the list below). Period: {fmtYmd(period.from)} to {fmtYmd(period.to)}, appointments by
-        scheduled start.
+        Both clinics are measured the same way (see the rules below). Period: {fmtYmd(period.from)} to {fmtYmd(period.to)}, by appointment
+        date.
       </Alert>
 
       {lookups.loading ? (
@@ -263,7 +263,7 @@ export default function ComparePage() {
       ) : clinics.length < 2 ? (
         <EmptyState title="Not enough clinics to compare" message="Your account has access to fewer than two clinics." />
       ) : !ready ? (
-        <EmptyState title="Choose two different clinics" message="Select Clinic A and Clinic B to compare their KPIs." />
+        <EmptyState title="Choose two different clinics" message="Select Clinic A and Clinic B to compare them." />
       ) : res.error ? (
         <ErrorAlert error={res.error} onRetry={res.reload} />
       ) : res.loading && !data ? (
@@ -277,7 +277,7 @@ export default function ComparePage() {
 
           <Paper elevation={1} sx={{ mb: 2.5, borderRadius: "22px", overflow: "hidden" }} component="section" aria-labelledby="compare-table-title">
             <Typography id="compare-table-title" variant="h6" component="h2" sx={{ px: { xs: 2, sm: 2.75 }, pt: 2.5, pb: 1, fontWeight: 500, fontSize: "1.2rem" }}>
-              KPIs side by side
+              Figures side by side
             </Typography>
             {isXs ? (
               <Box component="ul" sx={{ listStyle: "none", m: 0, p: 2, pt: 1, display: "grid", gap: 1.5 }} aria-label={`KPI comparison of ${nameA} and ${nameB}`}>
@@ -320,7 +320,7 @@ export default function ComparePage() {
               <Table size="small" aria-label={`KPI comparison of ${nameA} and ${nameB}`}>
                 <TableHead>
                   <TableRow>
-                    <TableCell>KPI</TableCell>
+                    <TableCell>Measure</TableCell>
                     <TableCell align="right">A: {nameA}</TableCell>
                     <TableCell align="right">B: {nameB}</TableCell>
                     <TableCell align="right">Difference (A - B)</TableCell>
@@ -368,7 +368,7 @@ export default function ComparePage() {
             </TableContainer>
             )}
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: { xs: 2, sm: 2.75 }, py: 1.5 }}>
-              pp = percentage points. Green means Clinic A performs better on that KPI, red means Clinic B does; lead time is neutral.
+              pp = percentage points (for example 7% to 9% is 2 pp). Green means Clinic A does better, red means Clinic B does. Days booked ahead is neither better nor worse.
             </Typography>
           </Paper>
 
@@ -408,7 +408,7 @@ export default function ComparePage() {
         </>
       ) : null}
 
-      <AnalyticsDefinitionsPanel definitions={definitions} defaultExpanded title="KPI definitions (identical for both clinics)" />
+      <AnalyticsDefinitionsPanel definitions={definitions} defaultExpanded title="How each figure is worked out (same for both clinics)" />
     </Box>
   );
 }

@@ -129,7 +129,7 @@ test("definitions are published", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.body.data.length, KPI_DEFINITIONS.length);
   const ns = res.body.data.find((d) => d.key === "noShowRate");
-  assert.equal(ns.formula, "no_show / (attended + no_show)");
+  assert.equal(ns.formula, "missed ÷ (attended + missed)");
   for (const d of res.body.data) for (const f of ["key", "label", "numerator", "denominator", "exclusions", "unit"]) assert.ok(d[f], `${d.key}.${f}`);
 });
 

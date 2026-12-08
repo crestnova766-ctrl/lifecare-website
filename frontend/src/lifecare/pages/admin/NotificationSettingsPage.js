@@ -20,7 +20,7 @@ import EmailDeliveryPanel from "./components/notifications/EmailDeliveryPanel";
 import EmailLogPanel from "./components/notifications/EmailLogPanel";
 
 const TABS = [
-  { value: "routing", label: "Routing by role", icon: <AltRouteRoundedIcon fontSize="small" /> },
+  { value: "routing", label: "Who gets what", icon: <AltRouteRoundedIcon fontSize="small" /> },
   { value: "delivery", label: "Email delivery", icon: <ForwardToInboxOutlinedIcon fontSize="small" /> },
   { value: "log", label: "Email log", icon: <ReceiptLongRoundedIcon fontSize="small" /> },
 ];
@@ -35,7 +35,7 @@ export default function NotificationSettingsPage() {
 
   const transportChip = delivery ? (
     <Chip
-      label={delivery.transport === "smtp" ? "Real email on (SMTP)" : "Outbox mode: no email leaves the server"}
+      label={delivery.transport === "smtp" ? "Real email is on" : "Practice mode: emails are saved here, not sent"}
       color={delivery.transport === "smtp" ? "success" : "default"}
       sx={{ borderRadius: tokens.pill, fontWeight: 600, bgcolor: delivery.transport === "smtp" ? undefined : "background.paper", boxShadow: tokens.cardShadow }}
     />
@@ -45,7 +45,7 @@ export default function NotificationSettingsPage() {
     <Box>
       <PageHeader
         title="Notifications"
-        subtitle="Decide who is told about what, how email is delivered, and review every message sent"
+        subtitle="Choose who is told about what, how emails are sent, and see every message"
         actions={transportChip}
       />
 
@@ -85,7 +85,7 @@ export default function NotificationSettingsPage() {
 
       {tab === "delivery" && data ? (
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2 }}>
-          Patient messages (booking confirmations and reminders) are always simulated: they are stored in the Email log and never sent.
+          Messages to patients (booking confirmations and reminders) are never really sent in this demo. They are saved in the Email log.
         </Typography>
       ) : null}
     </Box>

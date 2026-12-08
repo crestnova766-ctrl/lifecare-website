@@ -531,7 +531,7 @@ function build(now, passwordHash) {
       _id: oid(), appointmentId: a._id, patientId: a.patientId, clinicId: a.clinicId,
       channel: a._patient.preferredChannel, offsetHours: r.offsetHours, scheduledFor: r.scheduledFor, status: r.status,
       ...(sentAt ? { sentAt } : {}),
-      ...(r.status === "failed" ? { failureReason: "Simulated delivery failure (channel unavailable)" } : {}),
+      ...(r.status === "failed" ? { failureReason: "Could not be delivered (demo failure)" } : {}),
       ...(r.status === "cancelled" ? { failureReason: "Appointment no longer active" } : {}),
       message: reminderMessage(a._svc.name, a._c.name, a.startAt),
       attempts: r.status === "queued" || r.status === "cancelled" ? 0 : 1,

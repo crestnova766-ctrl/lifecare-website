@@ -20,8 +20,8 @@ export const ROLE_COLORS = {
 };
 
 export const REMINDER_CHANNEL_OPTIONS = [
-  { value: "email_sim", label: "Email (simulated)" },
-  { value: "sms_sim", label: "SMS (simulated)" },
+  { value: "email_sim", label: "Email" },
+  { value: "sms_sim", label: "SMS" },
 ];
 
 export const channelLabel = (v) => REMINDER_CHANNEL_OPTIONS.find((o) => o.value === v)?.label || v || "-";

@@ -179,7 +179,7 @@ export default function LeaveDialog({ open, onClose, onSaved, providerId, clinic
             minRows={2}
             slotProps={{ htmlInput: { maxLength: 200 } }}
             error={!!fieldError("reason")}
-            helperText={fieldError("reason") || "Administrative note only, for example annual leave or training"}
+            helperText={fieldError("reason") || "A short note, for example annual leave or training"}
           />
         </Stack>
       </DialogContent>

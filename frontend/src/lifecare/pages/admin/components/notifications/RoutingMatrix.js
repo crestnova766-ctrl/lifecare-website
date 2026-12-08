@@ -161,9 +161,9 @@ export default function RoutingMatrix({ routing, onUpdated }) {
   return (
     <Box>
       <Alert severity="info" variant="outlined" sx={{ mb: 2, borderRadius: tokens.radiusSm }}>
-        Choose which roles receive each event in the app and by email. People are only notified about clinics they can
-        access, and nobody is notified about their own action. Each user can still turn off optional emails in their profile.
-        Dashed outlines mark settings that differ from the defaults.
+        Choose which roles hear about each event, in the app and by email. People only hear about clinics they work at,
+        and never about their own actions. Each person can still turn off optional emails in their profile.
+        A dashed outline means you changed the usual setting.
       </Alert>
       {error ? <ErrorAlert error={error} /> : null}
       {saved && !changed ? (
@@ -174,7 +174,7 @@ export default function RoutingMatrix({ routing, onUpdated }) {
 
       <Card sx={{ ...softCardSx, overflow: "hidden" }}>
         <TableContainer sx={{ maxWidth: "100%", overflowX: "auto" }}>
-          <Table size="small" aria-label="Notification routing by role" sx={{ minWidth: 820 }}>
+          <Table size="small" aria-label="Who gets which notifications" sx={{ minWidth: 820 }}>
             <TableHead>
               <TableRow>
                 <TableCell
@@ -305,7 +305,7 @@ export default function RoutingMatrix({ routing, onUpdated }) {
               startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
               sx={darkPillSx}
             >
-              {saving ? "Saving..." : "Save routing"}
+              {saving ? "Saving..." : "Save"}
             </Button>
           </Stack>
         </Box>
@@ -313,8 +313,8 @@ export default function RoutingMatrix({ routing, onUpdated }) {
 
       <ConfirmDialog
         open={resetOpen}
-        title="Reset routing to defaults?"
-        message="Every role and channel goes back to the LifeCare defaults. Personal email preferences of users are kept."
+        title="Go back to the usual settings?"
+        message="Every role goes back to LifeCare's usual settings. Each person's own email choices are kept."
         confirmText="Reset to defaults"
         onConfirm={reset}
         onClose={() => { if (!resetting) setResetOpen(false); }}

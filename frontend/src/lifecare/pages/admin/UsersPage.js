@@ -134,7 +134,7 @@ export default function UsersPage() {
     <Box>
       <PageHeader
         title="Users"
-        subtitle="Staff accounts, roles and clinic access"
+        subtitle="Staff accounts, what each person can do, and which clinics they can see"
         actions={
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true, user: null })} sx={darkPillSx}>
             New user
@@ -150,7 +150,7 @@ export default function UsersPage() {
         <KpiCard label="Inactive" value={users.data ? stats.inactive : undefined} loading={users.loading && !users.data}
           icon={<PersonOffRoundedIcon fontSize="small" />} hint="Sign-in blocked" />
         <KpiCard label="Password change due" value={users.data ? stats.mustChange : undefined} loading={users.loading && !users.data}
-          icon={<KeyRoundedIcon fontSize="small" />} hint="Reset by an administrator" tone={stats.mustChange ? "warning" : "default"} />
+          icon={<KeyRoundedIcon fontSize="small" />} hint="Temporary password set" tone={stats.mustChange ? "warning" : "default"} />
       </Box>
 
       <Card sx={{ ...softCardSx, p: { xs: 1.5, sm: 2 }, mb: 2.5 }}>

@@ -196,7 +196,7 @@ export default function RostersPage() {
       const c = pickConflicts(res);
       setResult({
         ...c,
-        action: `${editing ? "Roster block updated" : "Roster block added"} (${weekdayLabel(form.weekday)} ${form.start}-${form.end})`,
+        action: `${editing ? "Working hours updated" : "Working hours added"} (${weekdayLabel(form.weekday)} ${form.start}-${form.end})`,
       });
       setTemplateDialog({ open: false, initial: null });
       reloadAll();
@@ -240,7 +240,7 @@ export default function RostersPage() {
         const res = await api.del(`/rosters/${idOf(confirm.item)}`);
         setResult({
           ...pickConflicts(res),
-          action: `Roster block removed (${weekdayLabel(confirm.item.weekday)} ${confirm.item.start}-${confirm.item.end})`,
+          action: `Working hours removed (${weekdayLabel(confirm.item.weekday)} ${confirm.item.start}-${confirm.item.end})`,
         });
       } else {
         const res = await api.del(`/rosters/exceptions/${idOf(confirm.item)}`);
@@ -282,7 +282,7 @@ export default function RostersPage() {
 
   let body;
   if (!clinicId) {
-    body = <EmptyState title="No clinic selected" message="Choose a clinic to manage its provider rosters." />;
+    body = <EmptyState title="No clinic selected" message="Choose a clinic to manage its clinicians' working hours." />;
   } else if (providersQ.loading && !providersQ.data) {
     body = <LoadingBlock />;
   } else if (providersQ.error) {
@@ -291,7 +291,7 @@ export default function RostersPage() {
     body = (
       <EmptyState
         title="No providers at this clinic"
-        message="Add providers to this clinic in master data before building rosters."
+        message="Add providers to this clinic (Admin: Clinics and services) before setting working hours."
       />
     );
   } else {
@@ -299,14 +299,14 @@ export default function RostersPage() {
       <>
         <SectionCard
           title={`Weekly pattern${provider ? `: ${provider.displayName}` : ""}`}
-          subtitle={`Bookable time this week (current blocks, minus breaks): ${fmtMinutes(weeklyMinutes)}. Slots are only offered where roster and clinic opening hours overlap.`}
+          subtitle={`Bookable time this week, after breaks: ${fmtMinutes(weeklyMinutes)}. Patients can only book when the clinician is working and the clinic is open.`}
         >
           {rostersQ.loading && !rostersQ.data ? <LoadingBlock /> : <RosterWeekStrip rosters={rosters} exceptionsByWeekday={exceptionsByWeekday} />}
         </SectionCard>
 
         <SectionCard
-          title="Roster blocks"
-          subtitle="One row per weekday block at this clinic. Changes re-check future bookings."
+          title="Working hours"
+          subtitle="One row per working period at this clinic. Any change checks future bookings for clashes."
           action={
             <Button variant="contained" startIcon={<AddIcon />} onClick={openAdd}>
               Add block
@@ -318,8 +318,8 @@ export default function RostersPage() {
             <LoadingBlock />
           ) : !rosters.length ? (
             <EmptyState
-              title="No roster yet"
-              message="This provider has no weekly blocks at this clinic, so no slots can be booked. Add a block to open capacity."
+              title="No working hours yet"
+              message="This provider has no working hours at this clinic, so patients cannot book them. Add working hours to open slots."
               action={
                 <Button startIcon={<AddIcon />} onClick={openAdd}>
                   Add first block
@@ -376,12 +376,12 @@ export default function RostersPage() {
                         </TableCell>
                         <TableCell sx={{ whiteSpace: "nowrap" }}>
                           {r.effectiveFrom ? fmtDate(r.effectiveFrom) : "-"} to{" "}
-                          {r.effectiveTo ? fmtDate(r.effectiveTo) : "open-ended"}
+                          {r.effectiveTo ? fmtDate(r.effectiveTo) : "no end date"}
                           {ended ? <Chip size="small" label="Ended" sx={{ ml: 1 }} /> : null}
                           {future ? <Chip size="small" color="info" label="Upcoming" sx={{ ml: 1 }} /> : null}
                         </TableCell>
                         <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                          <Tooltip title="Edit block">
+                          <Tooltip title="Edit working hours">
                             <IconButton
                               aria-label={`Edit ${weekdayLabel(r.weekday)} ${r.start}-${r.end}`}
                               onClick={() => openEdit(r)}
@@ -389,7 +389,7 @@ export default function RostersPage() {
                               <EditOutlinedIcon />
                             </IconButton>
                           </Tooltip>
-                          <Tooltip title="Remove block">
+                          <Tooltip title="Remove working hours">
                             <IconButton
                               aria-label={`Remove ${weekdayLabel(r.weekday)} ${r.start}-${r.end}`}
                               onClick={() => setConfirm({ kind: "roster", item: r })}
@@ -409,7 +409,7 @@ export default function RostersPage() {
 
         <SectionCard
           title="Leave and blocked time"
-          subtitle={`Upcoming exceptions (next ${EXCEPTION_DAYS_AHEAD} days). They remove bookable time without changing the weekly pattern.`}
+          subtitle={`Coming up in the next ${EXCEPTION_DAYS_AHEAD} days. This time cannot be booked, and the weekly hours stay the same.`}
           action={
             <Button
               variant="outlined"
@@ -483,7 +483,7 @@ export default function RostersPage() {
     <Box>
       <PageHeader
         title="Rosters"
-        subtitle="Weekly provider availability, breaks and leave. Rosters drive the bookable slots."
+        subtitle="When each clinician works, their breaks and time off. Patients can only book during working hours."
         actions={headerActions}
       />
       <RosterConflictAlert result={result} clinicId={clinicId} onClose={() => setResult(null)} />
@@ -513,10 +513,10 @@ export default function RostersPage() {
       />
       <ConfirmDialog
         open={!!confirm}
-        title={confirm?.kind === "roster" ? "Remove roster block?" : "Remove leave / blocked time?"}
+        title={confirm?.kind === "roster" ? "Remove these working hours?" : "Remove leave / blocked time?"}
         message={
           confirm?.kind === "roster"
-            ? `Remove the ${weekdayLabel(confirm?.item?.weekday)} ${confirm?.item?.start}-${confirm?.item?.end} block? Future appointments in this block will be flagged for reassignment (not deleted).`
+            ? `Remove the ${weekdayLabel(confirm?.item?.weekday)} ${confirm?.item?.start}-${confirm?.item?.end} working hours? Future appointments in this time will be marked as needing a new time (they are not deleted).`
             : "The provider becomes bookable again for this period."
         }
         confirmText="Remove"

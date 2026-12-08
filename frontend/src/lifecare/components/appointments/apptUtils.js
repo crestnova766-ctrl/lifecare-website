@@ -1,8 +1,8 @@
 // Small helpers shared by the appointment dialogs, booking page and patient pages (F3).
 
 export const CHANNEL_LABELS = {
-  email_sim: "Email (simulated)",
-  sms_sim: "SMS (simulated)",
+  email_sim: "Email",
+  sms_sim: "SMS",
 };
 
 export const ACTIVE_FOR_CHANGE = ["booked", "checked_in"];

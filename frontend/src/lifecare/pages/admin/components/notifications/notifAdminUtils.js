@@ -7,9 +7,9 @@ export const EMAIL_STATUS = {
   queued: { label: "Queued", color: "info", help: "Waiting to be handed to the mail server." },
   sent: { label: "Sent", color: "success", help: "Accepted by the mail server." },
   failed: { label: "Failed", color: "error", help: "Delivery failed. You can retry it." },
-  logged: { label: "Stored (outbox)", color: "default", help: "Outbox mode: stored here, not emailed." },
-  simulated: { label: "Simulated", color: "secondary", help: "Patient message: simulated, never sent." },
-  skipped: { label: "Skipped", color: "warning", help: "Not sent: demo address domain or no address." },
+  logged: { label: "Saved, not sent", color: "default", help: "Practice mode: saved here, not emailed." },
+  simulated: { label: "Demo only", color: "secondary", help: "Message to a patient: never really sent." },
+  skipped: { label: "Skipped", color: "warning", help: "Not sent: demo address or no address." },
 };
 export const EMAIL_STATUS_KEYS = Object.keys(EMAIL_STATUS);
 
@@ -18,8 +18,8 @@ export const statusMeta = (s) => EMAIL_STATUS[s] || { label: s || "Unknown", col
 export const AUDIENCE_LABELS = { staff: "Staff", patient: "Patient" };
 
 export const TRANSPORT_LABELS = {
-  outbox: "Outbox only (nothing leaves the server)",
-  smtp: "SMTP (real email)",
+  outbox: "Practice mode (saved here, nothing is sent)",
+  smtp: "Real email (through a mail server)",
 };
 
 // Example .env block shown on the delivery tab. Values are placeholders, never real secrets.

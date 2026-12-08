@@ -44,7 +44,7 @@ function Legend() {
     { label: "Attended", sx: { bgcolor: "primary.main" } },
     { label: "No-show", sx: { border: 2, borderColor: "error.main" } },
     { label: "Cancelled / moved", sx: { bgcolor: "action.hover", opacity: 0.5 } },
-    { label: "Not rostered / break", sx: { bgcolor: "action.hover" } },
+    { label: "Not working / break", sx: { bgcolor: "action.hover" } },
   ];
   return (
     <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, mt: 1.5 }} aria-label="Legend">
@@ -57,7 +57,7 @@ function Legend() {
         </Stack>
       ))}
       <Typography variant="caption" color="text.secondary">
-        Block colour = service.
+        Block colour shows the service.
       </Typography>
     </Stack>
   );

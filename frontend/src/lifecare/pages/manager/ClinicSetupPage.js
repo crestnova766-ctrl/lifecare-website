@@ -54,8 +54,8 @@ export default function ClinicSetupPage() {
         title="Clinic setup"
         subtitle={
           clinic
-            ? `${clinic.name}${clinic.code ? ` (${clinic.code})` : ""}: hours, services and local policy`
-            : "Opening hours, services and local policy for one clinic"
+            ? `${clinic.name}${clinic.code ? ` (${clinic.code})` : ""}: opening hours, services and clinic rules`
+            : "Opening hours, services and rules for one clinic"
         }
         actions={
           <Box sx={{ minWidth: 220 }}>
@@ -78,7 +78,7 @@ export default function ClinicSetupPage() {
             <ClinicSetupOpeningHours key={clinic._id} clinic={clinic} onSaved={onClinicSaved} />
           </Section>
 
-          <Section title="Services offered" subtitle="Appointment types bookable here and their slot length.">
+          <Section title="Services offered" subtitle="Types of appointment patients can book here, and how long each takes.">
             {servicesQ.error ? (
               <ErrorAlert error={servicesQ.error} onRetry={servicesQ.reload} />
             ) : servicesQ.loading && !servicesQ.data ? (
@@ -95,8 +95,8 @@ export default function ClinicSetupPage() {
           </Section>
 
           <Section
-            title="Clinic policy overrides"
-            subtitle="Local rules that change how cancellations, reminders, booking range and no-show checks behave."
+            title="Clinic rules"
+            subtitle="Rules for this clinic only: late cancellations, reminders, how far ahead patients can book, and when someone counts as not arrived."
           >
             {policiesQ.error ? (
               <ErrorAlert error={policiesQ.error} onRetry={policiesQ.reload} />

@@ -23,17 +23,17 @@ export function DefinitionTooltipContent({ def }) {
       )}
       {def.numerator && (
         <Typography variant="body2">
-          <strong>Numerator:</strong> {def.numerator}
+          <strong>Counts:</strong> {def.numerator}
         </Typography>
       )}
       {def.denominator && (
         <Typography variant="body2">
-          <strong>Denominator:</strong> {def.denominator}
+          <strong>Out of:</strong> {def.denominator}
         </Typography>
       )}
       {def.exclusions && (
         <Typography variant="body2">
-          <strong>Excludes:</strong> {def.exclusions}
+          <strong>Not included:</strong> {def.exclusions}
         </Typography>
       )}
     </Box>

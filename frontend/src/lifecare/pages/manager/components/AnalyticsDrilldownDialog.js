@@ -22,11 +22,11 @@ import { fmtDateTime } from "../../../utils/format";
 import { listOf } from "./AnalyticsHelpers";
 
 const DRILL_TEXT = {
-  no_show: "No-show appointments (no-show rate numerator)",
-  cancelled: "Cancelled and late-cancelled appointments (cancellation rate numerator)",
+  no_show: "Appointments the patient missed",
+  cancelled: "Cancelled appointments, including late cancellations",
   late_cancelled: "Late-cancelled appointments",
   attended: "Attended appointments",
-  all: "All appointments in the filtered period (including rescheduled ones, which KPIs exclude)",
+  all: "All appointments in the chosen period (including moved ones, which the figures leave out)",
 };
 
 /** Paged drill-down list for a KPI. `query` = the active analytics filters. */
@@ -63,7 +63,7 @@ export default function AnalyticsDrilldownDialog({ open, meta, query, onClose })
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg" fullScreen={fullScreen} aria-labelledby="drilldown-title">
-      <DialogTitle id="drilldown-title">{meta ? `${meta.label}: drill-down` : "Drill-down"}</DialogTitle>
+      <DialogTitle id="drilldown-title">{meta ? `${meta.label}: the appointments behind it` : "Appointments"}</DialogTitle>
       <DialogContent dividers>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
           {DRILL_TEXT[kpi] || DRILL_TEXT.all}. Select a reference to open the appointment.
@@ -72,7 +72,7 @@ export default function AnalyticsDrilldownDialog({ open, meta, query, onClose })
         {state.loading && !state.rows.length ? (
           <LoadingBlock />
         ) : !state.error && !state.rows.length ? (
-          <EmptyState title="No matching appointments" message="No appointments match this KPI and the current filters." />
+          <EmptyState title="No matching appointments" message="No appointments match this figure and the current filters." />
         ) : (
           <TableContainer sx={{ maxWidth: "100%", overflowX: "auto", position: "relative" }}>
             <Table size="small" sx={{ minWidth: 760 }} aria-label={`${meta?.label || "KPI"} appointments`}>

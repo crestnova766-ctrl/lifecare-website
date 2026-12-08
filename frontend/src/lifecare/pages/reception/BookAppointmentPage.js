@@ -261,7 +261,7 @@ export default function BookAppointmentPage() {
     } catch (e) {
       if (e?.code === "SLOT_TAKEN" || e?.status === 409) {
         // Going back to step 3 reloads the slots (effect above) and drops the taken one.
-        setSlotNotice("That slot was just taken. The free slots have been refreshed - please pick another time.");
+        setSlotNotice("Someone has just booked that time. The list is updated, please pick another time.");
         setStep(2);
       } else if (e?.code === "INVALID_SLOT") {
         setSlotNotice(apptErrorMessage(e));
@@ -291,7 +291,7 @@ export default function BookAppointmentPage() {
   if (booked) {
     return (
       <Box>
-        <PageHeader title="Book appointment" subtitle="Front desk booking for fictional patients" />
+        <PageHeader title="Book appointment" subtitle="Booking confirmed" />
         <Paper elevation={0} sx={{ ...softPaperSx, p: { xs: 2, sm: 3 }, maxWidth: 640 }}>
           <Stack spacing={2}>
             <Stack direction="row" spacing={1.5} alignItems="center">
@@ -306,7 +306,7 @@ export default function BookAppointmentPage() {
               <SummaryRow label="Service" value={booked.service?.name} />
             </Box>
             <Alert severity="info" variant="outlined">
-              Simulated reminders are queued according to the clinic's reminder policy. No real messages are sent.
+              Reminders are scheduled using the clinic's reminder settings. This is a demo, so no real messages are sent.
             </Alert>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
               <Button sx={darkPillSx} component={RouterLink} to={`/appointments/${booked._id}`}>
@@ -325,7 +325,7 @@ export default function BookAppointmentPage() {
 
   return (
     <Box>
-      <PageHeader title="Book appointment" subtitle="Find a fictional patient, pick a free slot, confirm." />
+      <PageHeader title="Book appointment" subtitle="Find the patient, pick a free time, then confirm." />
       {refError && <ErrorAlert error={refError} />}
       {prefillError && (
         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -455,7 +455,7 @@ export default function BookAppointmentPage() {
                 loading={slotsLoading}
                 selected={slot}
                 onSelect={setSlot}
-                emptyMessage={slotMeta || "No free slots for this selection. Try another date or provider."}
+                emptyMessage={slotMeta || "No free times for this choice. Try another day or provider."}
                 emptyAction={
                   <Button
                     color="inherit"
@@ -464,7 +464,7 @@ export default function BookAppointmentPage() {
                     disabled={unmetState.saving || unmetState.done}
                     sx={{ whiteSpace: "nowrap" }}
                   >
-                    {unmetState.done ? "Unmet request recorded" : unmetState.saving ? "Recording..." : "Record unmet request"}
+                    {unmetState.done ? "Saved: patient could not be booked" : unmetState.saving ? "Saving..." : "No suitable time? Note it"}
                   </Button>
                 }
               />
@@ -499,7 +499,7 @@ export default function BookAppointmentPage() {
               multiline
               minRows={2}
               error={Boolean(fieldErrors(submitError).notes)}
-              helperText={fieldErrors(submitError).notes || "Administrative notes only (e.g. needs step-free access). Never clinical information."}
+              helperText={fieldErrors(submitError).notes || "Practical notes only, e.g. needs step-free access. Never medical details."}
               slotProps={{ htmlInput: { maxLength: 200 } }}
             />
             {submitError && <Alert severity="error">{apptErrorMessage(submitError, "Could not book the appointment.")}</Alert>}

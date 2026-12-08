@@ -70,10 +70,10 @@ export default function ScenarioForm({ value, onChange, clinics, services, basel
   const coverage = value.reminderCoveragePct ?? (baselineCoverage != null ? Math.round(baselineCoverage) : 0);
   const coverageHelp =
     baselineCoverage != null
-      ? `Current baseline coverage: ${Number(baselineCoverage).toFixed(1)}% of appointments had a (simulated) reminder sent.`
+      ? `Now: ${Number(baselineCoverage).toFixed(1)}% of appointments got a reminder.`
       : baselineLoading
-      ? "Loading current baseline coverage..."
-      : "Current baseline coverage is not available yet.";
+      ? "Loading today's reminder figure..."
+      : "Today's reminder figure is not available yet.";
 
   return (
     <Paper elevation={1} sx={{ p: { xs: 2, sm: 2.75 }, borderRadius: "22px" }} component="form" aria-labelledby="scenario-form-title" onSubmit={(e) => {
@@ -94,7 +94,7 @@ export default function ScenarioForm({ value, onChange, clinics, services, basel
           onChange={(e) => set({ clinicId: e.target.value })}
           slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
         >
-          <MenuItem value="">All clinics in my scope</MenuItem>
+          <MenuItem value="">All my clinics</MenuItem>
           {clinics.map((c) => (
             <MenuItem key={idOf(c)} value={idOf(c)}>
               {clinicLabel(c)}
@@ -104,7 +104,7 @@ export default function ScenarioForm({ value, onChange, clinics, services, basel
 
         <AnalyticsPeriodPicker
           idPrefix="scenario-baseline"
-          label="Baseline period"
+          label="Compare with"
           value={value.period}
           onChange={(p) => set((prev) => ({ period: { ...prev.period, ...p } }))}
         />
@@ -113,7 +113,7 @@ export default function ScenarioForm({ value, onChange, clinics, services, basel
 
         <SliderField
           id="scenario-reminder"
-          label="Reminder coverage"
+          label="Appointments that get a reminder"
           value={coverage}
           min={0}
           max={100}
@@ -125,21 +125,21 @@ export default function ScenarioForm({ value, onChange, clinics, services, basel
 
         <SliderField
           id="scenario-reserved"
-          label="Reserved slots"
+          label="Slots kept free"
           value={value.reservedSlotsPct}
           min={0}
           max={50}
           onChange={(v) => set({ reservedSlotsPct: v })}
-          help="Share of slots held back (e.g. for urgent or same-day use) and not bookable in advance."
+          help="Share of slots kept back for urgent or same-day patients, so they cannot be booked in advance."
         />
 
         <Box sx={{ border: 1, borderColor: "warning.main", borderRadius: "16px", p: 1.5, bgcolor: "rgba(217,130,0,0.04)" }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
-            <Chip icon={<ScienceOutlinedIcon />} label="SIMULATION ONLY" color="warning" size="small" sx={{ fontWeight: 700 }} />
+            <Chip icon={<ScienceOutlinedIcon />} label="WHAT-IF ONLY" color="warning" size="small" sx={{ fontWeight: 700 }} />
           </Box>
           <SliderField
             id="scenario-overbooking"
-            label="Controlled overbooking"
+            label="Overbooking"
             value={value.overbookingPct}
             min={0}
             max={20}
@@ -147,8 +147,7 @@ export default function ScenarioForm({ value, onChange, clinics, services, basel
             onChange={(v) => set({ overbookingPct: v })}
           />
           <Alert severity="warning" sx={{ mt: 1 }}>
-            Overbooking is modelled as a simulation only. LifeCare never overbooks real appointments and this scenario does not change any
-            schedule.
+            This only estimates the effect. LifeCare never overbooks real appointments, and nothing in the schedule changes.
           </Alert>
         </Box>
 

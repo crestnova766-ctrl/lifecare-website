@@ -60,7 +60,7 @@ export default function PatientDetailPage() {
       <Box>
         <PageHeader title="Patient" />
         {error.status === 404 ? (
-          <EmptyState title="Patient not found" message="The reference may have been removed or the link is wrong." action={back} />
+          <EmptyState title="Patient not found" message="This patient may have been removed, or the link is wrong." action={back} />
         ) : error.status === 403 ? (
           <EmptyState title="Not available" message="Your role cannot view patient records." action={back} />
         ) : (
@@ -112,17 +112,17 @@ export default function PatientDetailPage() {
             </Stack>
           </Box>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2 }}>
-            <Field label="Reference code">{patient.refCode}</Field>
-            <Field label="Alias">{patient.alias}</Field>
-            <Field label="Simulated email">{patient.simEmail}</Field>
-            <Field label="Simulated phone">{patient.simPhone}</Field>
-            <Field label="Preferred channel">{CHANNEL_LABELS[patient.preferredChannel] || patient.preferredChannel}</Field>
+            <Field label="Patient number">{patient.refCode}</Field>
+            <Field label="Name">{patient.alias}</Field>
+            <Field label="Email (demo)">{patient.simEmail}</Field>
+            <Field label="Phone (demo)">{patient.simPhone}</Field>
+            <Field label="Reminders by">{CHANNEL_LABELS[patient.preferredChannel] || patient.preferredChannel}</Field>
             <Field label="Reminders">
               <Chip
                 size="small"
                 variant="outlined"
                 color={patient.reminderOptIn === false ? "default" : "success"}
-                label={patient.reminderOptIn === false ? "Opted out" : "Opted in (simulated)"}
+                label={patient.reminderOptIn === false ? "Off" : "On"}
               />
             </Field>
             <Field label="Home clinic">{patient.homeClinic?.name}</Field>

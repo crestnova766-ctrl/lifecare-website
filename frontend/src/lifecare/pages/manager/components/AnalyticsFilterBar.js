@@ -57,7 +57,7 @@ export default function AnalyticsFilterBar({ filters, onChange, onReset, lookups
             select: {
               multiple: true,
               displayEmpty: true,
-              renderValue: (sel) => (sel.length ? sel.map(clinicName).join(", ") : "All clinics in scope"),
+              renderValue: (sel) => (sel.length ? sel.map(clinicName).join(", ") : "All my clinics"),
             },
             inputLabel: { shrink: true },
           }}
@@ -125,12 +125,12 @@ export default function AnalyticsFilterBar({ filters, onChange, onReset, lookups
           select
           size="small"
           id="analytics-leadtime"
-          label="Booking lead time"
+          label="Booked how far ahead"
           value={filters.leadTimeBand || ""}
           onChange={(e) => onChange({ leadTimeBand: e.target.value })}
           slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
         >
-          <MenuItem value="">Any lead time</MenuItem>
+          <MenuItem value="">Any</MenuItem>
           {LEAD_TIME_BANDS.map((b) => (
             <MenuItem key={b.value} value={b.value}>
               {b.label}

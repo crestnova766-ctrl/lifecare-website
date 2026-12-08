@@ -129,7 +129,7 @@ export default function UserDialog({ open, user, isSelf = false, clinics = [], p
           <TextField select label="Linked provider" required value={form.providerId} onChange={onProviderChange}
             slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
             error={Boolean(err("providerId"))}
-            helperText={err("providerId") || (activeProviders.length ? "The rostered provider this account signs in as" : "No providers yet: add one in Master data")}>
+            helperText={err("providerId") || (activeProviders.length ? "The provider (clinician) this account belongs to" : "No providers yet: add one under Clinics and services")}>
             <MenuItem value=""><em>Choose a provider</em></MenuItem>
             {activeProviders.map((p) => {
               const linkedElsewhere = p.userId && idOf(p.userId) !== idOf(user);

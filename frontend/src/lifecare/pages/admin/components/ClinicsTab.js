@@ -151,7 +151,7 @@ export default function ClinicsTab({ clinics, services, loading, error, reload, 
       </Box>
       {error && <ErrorAlert error={error} onRetry={reload} />}
       {loading && !clinics.length ? <LoadingBlock /> : clinics.length === 0 && !error ? (
-        <EmptyState title="No clinics yet" message="Add the first clinic to start setting up rosters and bookings."
+        <EmptyState title="No clinics yet" message="Add the first clinic to start setting up working hours and bookings."
           action={<Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ open: true, clinic: null })}>New clinic</Button>} />
       ) : clinics.length > 0 ? (
         <SimpleTable ariaLabel="Clinics" columns={columns} rows={clinics} onEdit={(c) => setDialog({ open: true, clinic: c })} />

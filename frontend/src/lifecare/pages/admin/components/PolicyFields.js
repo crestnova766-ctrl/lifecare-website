@@ -13,24 +13,24 @@ import { REMINDER_CHANNEL_OPTIONS, channelLabel } from "./formUtils";
 // Policy settings, their limits and the explanation shown under each input.
 export const POLICY_FIELDS = [
   {
-    key: "lateCancelWindowHours", label: "Late-cancellation window", unit: "hours", min: 0, max: 168,
-    help: "A cancellation made less than this many hours before the start is recorded as a late cancellation (0-168).",
+    key: "lateCancelWindowHours", label: "Late cancellation (hours before)", unit: "hours", min: 0, max: 168,
+    help: "A cancellation made less than this many hours before the appointment counts as late (0-168).",
   },
   {
-    key: "bookingHorizonDays", label: "Booking horizon", unit: "days", min: 1, max: 365,
-    help: "How far ahead staff can book an appointment (1-365 days).",
+    key: "bookingHorizonDays", label: "Book up to (days ahead)", unit: "days", min: 1, max: 365,
+    help: "How far ahead an appointment can be booked (1-365 days).",
   },
   {
-    key: "noShowGraceMinutes", label: "No-show grace period", unit: "minutes", min: 0, max: 240,
-    help: "Minutes after the start time before a booked patient who has not arrived is suggested as a possible no-show (0-240).",
+    key: "noShowGraceMinutes", label: "Not-arrived alert (minutes)", unit: "minutes", min: 0, max: 240,
+    help: "How many minutes after the start time a patient who has not arrived is flagged as a possible no-show (0-240).",
   },
   {
     key: "defaultReminderChannel", label: "Default reminder channel", select: true,
-    help: "Simulated channel used when a patient has no preferred channel.",
+    help: "Used when a patient has not chosen email or SMS.",
   },
   {
     key: "reminderOffsetsHours", label: "Reminder times", unit: "hours before", min: 1, max: 168, list: true,
-    help: "Simulated reminders are queued this many hours before each appointment. 1 to 3 distinct values, 1-168 h. No real messages are sent.",
+    help: "How many hours before each appointment a reminder goes out. Choose 1 to 3 different times, each 1-168 hours. Demo: no real messages are sent.",
   },
 ];
 
@@ -146,7 +146,7 @@ export default function PolicyFields({ values, onChange, errors = {}, overrideMo
               <FormControlLabel
                 sx={{ mb: 0.5 }}
                 control={<Switch size="small" checked={isOn} onChange={(e) => onToggleOverride(f.key, e.target.checked)} />}
-                label={<Typography variant="caption">{isOn ? "Override for this clinic" : `Inherit global (${formatPolicyValue(f.key, inherited[f.key])})`}</Typography>}
+                label={<Typography variant="caption">{isOn ? "Own setting for this clinic" : `Use standard (${formatPolicyValue(f.key, inherited[f.key])})`}</Typography>}
               />
             )}
             {input}

@@ -74,14 +74,14 @@ function toSearch(f, extra) {
 }
 
 const COUNT_LABELS = [
-  ["appointments", "Appointments (excl. rescheduled)"],
+  ["appointments", "Appointments (not counting moved ones)"],
   ["attended", "Attended"],
   ["noShow", "No-show"],
   ["cancelled", "Cancelled"],
   ["lateCancelled", "Late-cancelled"],
   ["booked", "Still booked"],
   ["checkedIn", "Checked in"],
-  ["rescheduled", "Rescheduled (excluded)"],
+  ["rescheduled", "Moved to a new time (not counted)"],
 ];
 
 export default function AnalyticsPage() {
@@ -167,7 +167,7 @@ export default function AnalyticsPage() {
     <Box>
       <PageHeader
         title="Management analytics"
-        subtitle="No-show, utilisation and capacity KPIs with explicit numerators, denominators and exclusions."
+        subtitle="Missed appointments, how busy clinicians are, and unused time. Hover a figure to see how it is worked out."
         actions={
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
             <Button component={RouterLink} to="/manager/compare" variant="outlined" startIcon={<CompareArrowsIcon />}>
@@ -202,7 +202,7 @@ export default function AnalyticsPage() {
       ) : isEmpty ? (
         <EmptyState
           title="No appointments match these filters"
-          message="Widen the period or clear one of the filters (clinic, service, provider, weekday or lead time) to see KPIs."
+          message="Choose a longer period or clear a filter (clinic, service, provider, weekday or booking notice) to see figures."
           action={
             <Button variant="outlined" onClick={resetFilters}>
               Reset filters

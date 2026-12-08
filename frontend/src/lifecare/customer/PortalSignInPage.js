@@ -77,6 +77,7 @@ export default function PortalSignInPage() {
       </Paper>
       <Typography variant="body2" sx={{ textAlign: "center", mt: 2.5, color: brand.inkSoft }}>
         Clinic staff? <Link component={RouterLink} to="/login" sx={{ color: brand.accentDark }}>Sign in here</Link>
+        {" · "}<Link component={RouterLink} to="/" sx={{ color: brand.inkSoft }}>Home page</Link>
       </Typography>
     </PortalLayout>
   );

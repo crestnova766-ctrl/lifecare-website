@@ -56,7 +56,7 @@ function ReasonDialog({ open, reason, onClose, onSaved }) {
       onSubmit={onSubmit} saving={saving} error={error} submitText={isEdit ? "Save changes" : "Create reason"}>
       <TextField label="Code" required value={form.code} disabled={isEdit} autoFocus={!isEdit}
         onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
-        error={Boolean(err("code"))} helperText={err("code") || (isEdit ? "Codes cannot be changed (used in reports)" : "e.g. PATIENT_REQUEST")}
+        error={Boolean(err("code"))} helperText={err("code") || (isEdit ? "The code cannot be changed (reports use it)" : "e.g. PATIENT_REQUEST")}
         slotProps={{ htmlInput: { style: { textTransform: "uppercase" }, maxLength: 40 } }} />
       <TextField label="Label" required value={form.label} autoFocus={isEdit}
         onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}

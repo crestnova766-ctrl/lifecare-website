@@ -42,8 +42,8 @@ export const DEMO_ACCOUNTS = [
 
 const HIGHLIGHTS = [
   { icon: EventAvailableRoundedIcon, text: "Book, reschedule and check in patients without double-booking" },
-  { icon: InsightsRoundedIcon, text: "Track no-shows, utilisation and unused capacity per clinic" },
-  { icon: VerifiedUserOutlinedIcon, text: "Role-based access with a full audit trail" },
+  { icon: InsightsRoundedIcon, text: "See missed visits, busy times and spare capacity at each clinic" },
+  { icon: VerifiedUserOutlinedIcon, text: "Everyone sees only what their role needs, and every change is recorded" },
 ];
 
 // Return to the page that required sign-in, but only if the new user's role may open it.
@@ -64,6 +64,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [portalEnabled, setPortalEnabled] = useState(false);
+  // /login?as=reception (from the home page) pre-fills the matching demo account.
+  useEffect(() => {
+    const as = new URLSearchParams(location.search).get("as");
+    const acc = as && DEMO_ACCOUNTS.find((d) => d.email.startsWith(`${as}@`));
+    if (acc) setEmail(acc.email);
+  }, [location.search]);
   useEffect(() => {
     let alive = true;
     customerApi.config().then((c) => alive && setPortalEnabled(!!c.enabled)).catch(() => {});
@@ -311,6 +317,9 @@ export default function LoginPage() {
               ))}
             </List>
           </Paper>
+          <Typography variant="body2" component="p" sx={{ textAlign: "center", mt: 2.5 }}>
+            <Link component={RouterLink} to="/" underline="hover" sx={{ color: brand.inkSoft }}>Back to the home page</Link>
+          </Typography>
           {portalEnabled && (
             <Typography variant="body2" component="p" sx={{ textAlign: "center", mt: 2.5, color: brand.inkSoft }}>
               Patient?{" "}

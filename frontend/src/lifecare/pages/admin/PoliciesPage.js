@@ -54,8 +54,8 @@ function GlobalPolicyCard({ policy, onSaved }) {
   return (
     <Card variant="outlined" component="form" noValidate onSubmit={onSubmit} sx={{ mb: 3 }}>
       <CardHeader
-        title="Global policy"
-        subheader={policy?.updatedAt ? `Applies to every clinic without an override. Last updated ${fmtDateTime(policy.updatedAt)}` : "Applies to every clinic without an override"}
+        title="Standard rules"
+        subheader={policy?.updatedAt ? `Used by every clinic unless it has its own setting. Last changed ${fmtDateTime(policy.updatedAt)}` : "Used by every clinic unless it has its own setting"}
       />
       <CardContent>
         {error && <ErrorAlert error={error} />}
@@ -64,7 +64,7 @@ function GlobalPolicyCard({ policy, onSaved }) {
       <CardActions sx={{ px: 3, pb: 2.5, gap: 1, flexWrap: "wrap" }}>
         <Button type="submit" variant="contained" disabled={saving || !dirty}
           startIcon={saving ? <CircularProgress size={18} color="inherit" /> : null}>
-          {saving ? "Saving..." : "Save global policy"}
+          {saving ? "Saving..." : "Save standard rules"}
         </Button>
         <Button disabled={saving || !dirty} onClick={() => { setValues(pickPolicy(policy)); setErrors({}); }}>Discard changes</Button>
       </CardActions>
@@ -109,8 +109,8 @@ function OverrideDialog({ open, entry, global, onClose, onSaved }) {
   };
 
   return (
-    <FormDialog open={open} title={`Policy overrides: ${entry?.clinic?.name || ""}`} onClose={onClose} onSubmit={onSubmit}
-      saving={saving} error={error} maxWidth="md" submitText="Save overrides">
+    <FormDialog open={open} title={`Rules for ${entry?.clinic?.name || "this clinic"}`} onClose={onClose} onSubmit={onSubmit}
+      saving={saving} error={error} maxWidth="md" submitText="Save clinic rules">
       <Alert severity="info" variant="outlined">
         Switch on only the settings that differ at this clinic. Everything else follows the global policy.
       </Alert>
@@ -137,7 +137,7 @@ function ClinicPolicyCard({ entry, onEdit, onReset }) {
         subheader={entry.clinic?.code}
         action={overriddenKeys.length
           ? <Chip size="small" color="warning" variant="outlined" label={`${overriddenKeys.length} override${overriddenKeys.length === 1 ? "" : "s"}`} />
-          : <Chip size="small" color="success" variant="outlined" label="Uses global" />}
+          : <Chip size="small" color="success" variant="outlined" label="Uses standard rules" />}
         slotProps={{ title: { variant: "subtitle1", sx: { fontWeight: 600 } } }}
       />
       <CardContent sx={{ pt: 0, flex: 1 }}>
@@ -155,12 +155,12 @@ function ClinicPolicyCard({ entry, onEdit, onReset }) {
           })}
         </Box>
         {overriddenKeys.length > 0 && (
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>* overridden at this clinic</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>* set differently for this clinic</Typography>
         )}
       </CardContent>
       <CardActions sx={{ px: 3, pb: 2.5, gap: 1, flexWrap: "wrap" }}>
-        <Button size="small" variant="outlined" startIcon={<TuneIcon />} onClick={() => onEdit(entry)}>Edit overrides</Button>
-        {overriddenKeys.length > 0 && <Button size="small" color="inherit" onClick={() => onReset(entry)}>Reset to global</Button>}
+        <Button size="small" variant="outlined" startIcon={<TuneIcon />} onClick={() => onEdit(entry)}>Edit clinic rules</Button>
+        {overriddenKeys.length > 0 && <Button size="small" color="inherit" onClick={() => onReset(entry)}>Use standard rules</Button>}
       </CardActions>
     </Card>
   );
@@ -219,21 +219,21 @@ export default function PoliciesPage() {
 
   return (
     <Box>
-      <PageHeader title="Policies" subtitle="Cancellation, reminder, booking and no-show rules. Clinics can override the global values." />
+      <PageHeader title="Policies" subtitle="Rules for cancellations, reminders, booking and no-shows. Each clinic can change them for itself." />
       {policiesReq.error && <ErrorAlert error={policiesReq.error} onRetry={policiesReq.reload} />}
       {actionError && <ErrorAlert error={actionError} />}
 
       {policiesReq.loading && !policiesReq.data ? <LoadingBlock /> : global ? (
         <>
-          <GlobalPolicyCard policy={global} onSaved={() => { setToast({ message: "Global policy saved." }); reloadAll(); }} />
+          <GlobalPolicyCard policy={global} onSaved={() => { setToast({ message: "Standard rules saved." }); reloadAll(); }} />
 
-          <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>Clinic overrides</Typography>
+          <Typography variant="h6" component="h2" sx={{ mb: 0.5 }}>Rules at each clinic</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Values shown are the effective rules at each clinic. Overrides are applied to new bookings and reminders.
           </Typography>
           {clinicsReq.error && <ErrorAlert error={clinicsReq.error} onRetry={clinicsReq.reload} />}
           {entries.length === 0 ? (
-            clinicsReq.loading ? <LoadingBlock /> : <EmptyState title="No clinics yet" message="Create clinics in Master data to set clinic-specific rules." />
+            clinicsReq.loading ? <LoadingBlock /> : <EmptyState title="No clinics yet" message="Add clinics under Clinics and services to set rules for each clinic." />
           ) : (
             <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "repeat(3, 1fr)" } }}>
               {entries.map((e) => (
@@ -243,7 +243,7 @@ export default function PoliciesPage() {
           )}
         </>
       ) : !policiesReq.error ? (
-        <EmptyState title="No policy found" message="The global policy has not been created yet. Run the seed or contact the system owner." />
+        <EmptyState title="No policy found" message="The standard rules have not been set up yet. Ask the system owner to load the demo data." />
       ) : null}
 
       <OverrideDialog
@@ -252,15 +252,15 @@ export default function PoliciesPage() {
         global={global}
         onClose={() => setEditing(null)}
         onSaved={() => {
-          setToast({ message: `Overrides saved for ${editing?.clinic?.name || "clinic"}.` });
+          setToast({ message: `Rules saved for ${editing?.clinic?.name || "the clinic"}.` });
           setEditing(null);
           reloadAll();
         }}
       />
       <ConfirmDialog
         open={Boolean(resetting)}
-        title="Reset to global policy?"
-        message={`All overrides for ${resetting?.clinic?.name || "this clinic"} will be removed and the clinic will follow the global policy.`}
+        title="Use the standard rules?"
+        message={`${resetting?.clinic?.name || "This clinic"} will lose its own settings and follow the standard rules.`}
         confirmText="Reset"
         onConfirm={doReset}
         onClose={() => { if (!busy) setResetting(null); }}

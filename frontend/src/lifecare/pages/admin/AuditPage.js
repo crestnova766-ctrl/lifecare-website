@@ -18,13 +18,13 @@ import { useAuth } from "../../auth/AuthContext";
 import useAsync from "../../hooks/useAsync";
 import { PageHeader, EmptyState, ErrorAlert, LoadingBlock } from "../../components";
 import { fmtDateTime } from "../../utils/format";
-import AuditDetailsDrawer, { OutcomeChip, actorName } from "./components/AuditDetailsDrawer";
+import AuditDetailsDrawer, { OutcomeChip, actorName, auditActionLabel, auditRecordLabel } from "./components/AuditDetailsDrawer";
 import { idOf, listOf, roleLabel } from "./components/formUtils";
 
 const OUTCOMES = [
   { value: "success", label: "Success" },
-  { value: "denied", label: "Denied" },
-  { value: "failure", label: "Failure" },
+  { value: "denied", label: "Blocked" },
+  { value: "failure", label: "Failed" },
 ];
 
 // Local day boundaries as ISO instants so the whole "to" day is included.
@@ -79,18 +79,18 @@ export default function AuditPage() {
       <PageHeader
         title="Audit log"
         subtitle={user?.role === "Admin"
-          ? "Sign-ins, configuration changes, appointment actions and denied access across all clinics"
+          ? "Who did what and when: sign-ins, setting changes, appointment actions and blocked attempts, across all clinics"
           : "Activity recorded for your clinics"}
       />
 
       <Card variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, mb: 2.5 }}>
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(3, 1fr)", lg: "2fr 1fr 1.5fr 1fr 1fr auto" }, alignItems: "start" }}>
-          <TextField select size="small" label="Action" value={action} onChange={withReset(setAction)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
-            <MenuItem value="">All actions</MenuItem>
-            {actions.map((a) => <MenuItem key={a} value={a}>{a}</MenuItem>)}
+          <TextField select size="small" label="What happened" value={action} onChange={withReset(setAction)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+            <MenuItem value="">Everything</MenuItem>
+            {[...actions].sort((x, y) => auditActionLabel(x).localeCompare(auditActionLabel(y))).map((a) => <MenuItem key={a} value={a}>{auditActionLabel(a)}</MenuItem>)}
           </TextField>
-          <TextField select size="small" label="Outcome" value={outcome} onChange={withReset(setOutcome)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
-            <MenuItem value="">All outcomes</MenuItem>
+          <TextField select size="small" label="Result" value={outcome} onChange={withReset(setOutcome)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+            <MenuItem value="">All results</MenuItem>
             {OUTCOMES.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
           </TextField>
           <TextField select size="small" label="Clinic" value={clinicId} onChange={withReset(setClinicId)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
@@ -113,7 +113,7 @@ export default function AuditPage() {
         <LoadingBlock />
       ) : rows.length === 0 && !auditReq.error ? (
         <EmptyState
-          title={filtersOn ? "No audit events match these filters" : "No audit events yet"}
+          title={filtersOn ? "Nothing matches these filters" : "Nothing recorded yet"}
           message={filtersOn ? "Widen the date range or clear the filters." : "Events appear here as staff sign in and make changes."}
           action={filtersOn ? <Button onClick={clearFilters}>Clear filters</Button> : null}
         />
@@ -124,12 +124,12 @@ export default function AuditPage() {
               <TableHead>
                 <TableRow>
                   <TableCell>Time</TableCell>
-                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>Actor</TableCell>
+                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>Who</TableCell>
                   <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>Role</TableCell>
-                  <TableCell>Action</TableCell>
-                  <TableCell sx={{ display: { xs: "none", lg: "table-cell" } }}>Entity</TableCell>
+                  <TableCell>What happened</TableCell>
+                  <TableCell sx={{ display: { xs: "none", lg: "table-cell" } }}>Record</TableCell>
                   <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>Clinic</TableCell>
-                  <TableCell>Outcome</TableCell>
+                  <TableCell>Result</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -139,7 +139,7 @@ export default function AuditPage() {
                     hover
                     tabIndex={0}
                     role="button"
-                    aria-label={`View details for ${r.action} at ${fmtDateTime(r.occurredAt || r.createdAt)}`}
+                    aria-label={`View details for ${auditActionLabel(r.action)} at ${fmtDateTime(r.occurredAt || r.createdAt)}`}
                     onClick={() => setSelected(r)}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(r); } }}
                     sx={{
@@ -151,16 +151,11 @@ export default function AuditPage() {
                     <TableCell sx={{ display: { xs: "none", sm: "table-cell" }, maxWidth: 220, wordBreak: "break-word" }}>{actorName(r)}</TableCell>
                     <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>{r.actorRole ? roleLabel(r.actorRole) : "-"}</TableCell>
                     <TableCell>
-                      <Typography variant="body2" sx={{ fontFamily: "monospace", fontSize: 13, overflowWrap: "anywhere", whiteSpace: { md: "nowrap" } }}>{r.action}</Typography>
+                      <Typography variant="body2" title={r.action} sx={{ overflowWrap: "anywhere" }}>{auditActionLabel(r.action)}</Typography>
                       <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "block", sm: "none" } }}>{actorName(r)}</Typography>
                     </TableCell>
                     <TableCell sx={{ display: { xs: "none", lg: "table-cell" } }}>
-                      {r.entityType || "-"}
-                      {r.entityId && (
-                        <Typography variant="caption" color="text.secondary" sx={{ display: "block", fontFamily: "monospace" }}>
-                          {String(r.entityId).slice(-8)}
-                        </Typography>
-                      )}
+                      {auditRecordLabel(r.entityType)}
                     </TableCell>
                     <TableCell sx={{ display: { xs: "none", md: "table-cell" } }}>{clinicLabel(r) || "-"}</TableCell>
                     <TableCell><OutcomeChip outcome={r.outcome} /></TableCell>

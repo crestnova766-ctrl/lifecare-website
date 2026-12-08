@@ -81,7 +81,7 @@ function ProviderColumn({ provider, day, range, appts, rosters, rostersKnown, ex
           {windows.length
             ? windows.map((r) => `${r.start}-${r.end}`).join(", ")
             : rostersKnown
-              ? "Not rostered"
+              ? "Not working this day"
               : ""}
           {free != null ? ` · ${plural(free, "free slot")}` : ""}
         </Typography>

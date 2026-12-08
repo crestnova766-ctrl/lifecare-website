@@ -21,7 +21,7 @@ import NotificationsOffOutlinedIcon from "@mui/icons-material/NotificationsOffOu
 import api from "../../api/client";
 import { ClinicSelect, EmptyState, ErrorAlert, KpiCard, LoadingBlock, PageHeader } from "../../components";
 import { ChartCard, PillSelect, chartColors } from "../../components/charts";
-import { fmtDateTime, fmtMinutes, fmtPct, fmtTime, statusLabel } from "../../utils/format";
+import { cancelReasonLabel, fmtDateTime, fmtMinutes, fmtPct, fmtTime, reminderProblemLabel, statusLabel } from "../../utils/format";
 import OpsAppointmentList from "./components/OpsAppointmentList";
 import { BY_HOUR_VIEWS, OpsByHourChart, OpsByHourLegend, OpsStatusDonut } from "./components/OpsCharts";
 import { useManagedClinicId, ymdLocal } from "./components/OpsShared";
@@ -63,14 +63,14 @@ function FailedReminderList({ items, clinicId }) {
     const appt = r.appointment || (typeof r.appointmentId === "object" ? r.appointmentId : null);
     const patient = r.patient || (typeof r.patientId === "object" ? r.patientId : null) || appt?.patient;
     const who = [patient?.refCode, patient?.alias].filter(Boolean).join(" · ") || appt?.refCode || "Reminder";
-    const channel = r.channel === "sms_sim" ? "SMS (simulated)" : r.channel === "email_sim" ? "Email (simulated)" : r.channel;
+    const channel = r.channel === "sms_sim" ? "SMS" : r.channel === "email_sim" ? "Email" : r.channel;
     return {
       key: r._id || i,
       to,
       color: chartColors.amber,
       icon: <NotificationsOffOutlinedIcon fontSize="small" />,
       title: who,
-      subtitle: [channel, appt?.startAt ? `appointment ${fmtDateTime(appt.startAt)}` : "", r.failureReason].filter(Boolean).join(" · "),
+      subtitle: [channel, appt?.startAt ? `appointment ${fmtDateTime(appt.startAt)}` : "", reminderProblemLabel(r.failureReason)].filter(Boolean).join(" · "),
       meta: r.scheduledFor ? fmtTime(r.scheduledFor) : "",
       metaSub: r.scheduledFor ? "due" : "",
     };
@@ -194,8 +194,8 @@ export default function OperationsDashboard() {
         title="Operations dashboard"
         subtitle={
           data?.clinic?.name
-            ? `${data.clinic.name}: demand, capacity and follow-ups for ${isToday ? "today" : date}`
-            : "Demand, capacity and follow-ups for one clinic and day"
+            ? `${data.clinic.name}: bookings, free time and things to follow up for ${isToday ? "today" : date}`
+            : "Bookings, free time and things to follow up for one clinic and day"
         }
         actions={headerActions}
       />
@@ -212,7 +212,7 @@ export default function OperationsDashboard() {
         <LoadingBlock />
       ) : !data ? (
         error ? null : (
-          <EmptyState title="No data" message="No operational data is available for this clinic and day." />
+          <EmptyState title="No data" message="There is nothing to show for this clinic and day." />
         )
       ) : (
         <Box
@@ -240,24 +240,24 @@ export default function OperationsDashboard() {
                 tooltip={`${num(counts.booked)} booked · ${num(counts.checked_in)} checked in · ${num(counts.attended)} attended · ${num(counts.no_show)} no-show`}
               />
               <KpiCard
-                label="Expected attendance"
+                label="Likely to attend"
                 icon={<GroupsIcon fontSize="small" />}
                 value={oneDecimal(demand.expectedAttendance)}
-                hint={`${oneDecimal(demand.expectedNoShows)} expected no-shows`}
-                tooltip={`${num(demand.booked)} booked − ${oneDecimal(demand.expectedNoShows)} expected no-shows${
+                hint={Math.round(num(demand.expectedNoShows)) > 0 ? `About ${Math.round(num(demand.expectedNoShows))} may not turn up` : "All expected to attend"}
+                tooltip={`${num(demand.booked)} booked, minus about ${oneDecimal(demand.expectedNoShows)} who usually do not turn up${
                   demand.trailingNoShowRate?.value != null
-                    ? ` (90-day no-show rate ${fmtPct(demand.trailingNoShowRate.value)})`
+                    ? ` (${fmtPct(demand.trailingNoShowRate.value)} missed appointments in the last 90 days)`
                     : ""
-                } · historic unmet ${oneDecimal(demand.historicUnmetPerDay)}/day`}
+                } · on average ${oneDecimal(demand.historicUnmetPerDay)} patients a day could not be booked`}
               />
               <KpiCard
-                label="Unused slots"
+                label="Free slots"
                 icon={<EventAvailableIcon fontSize="small" />}
                 value={num(capacity.unusedSlots)}
                 hint={`${fmtMinutes(num(capacity.unusedMinutes))} of ${fmtMinutes(num(capacity.rosteredMinutes))} free`}
-                tooltip={`${num(capacity.slotMinutes) || 15}-min slots · ${fmtMinutes(
+                tooltip={`${num(capacity.slotMinutes) || 15}-minute slots · ${fmtMinutes(
                   num(capacity.unusedMinutes)
-                )} unused of ${fmtMinutes(num(capacity.rosteredMinutes))} available (rostered minus breaks and leave)`}
+                )} free out of ${fmtMinutes(num(capacity.rosteredMinutes))} of working time (after breaks and leave)`}
                 tone={num(capacity.unusedSlots) > 0 ? "info" : undefined}
               />
               <KpiCard
@@ -265,15 +265,15 @@ export default function OperationsDashboard() {
                 icon={<EventBusyIcon fontSize="small" />}
                 value={cancelledCount}
                 hint={`incl. ${lateCount} late`}
-                tooltip="Late cancellations fall inside the clinic's late-cancel policy window."
+                tooltip="A late cancellation is one made too close to the appointment, under the clinic's rules."
                 tone={lateCount > 0 ? "warning" : undefined}
               />
             </Box>
 
             <ChartCard
               id="ops-by-hour"
-              title="Bookings vs capacity by hour"
-              subtitle={`Active bookings starting each hour against available ${num(capacity.slotMinutes) || 15}-minute capacity slots.`}
+              title="Bookings and free slots by hour"
+              subtitle={`Appointments starting each hour, compared with the ${num(capacity.slotMinutes) || 15}-minute slots available.`}
               action={<PillSelect value={hourView} onChange={setHourView} options={BY_HOUR_VIEWS} label="Chart view" />}
               height={null}
               footer={<OpsByHourLegend view={hourView} />}
@@ -288,12 +288,12 @@ export default function OperationsDashboard() {
                 gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) minmax(0, 1fr)" },
               }}
             >
-              <SectionCard title="Status mix" subtitle="All appointments starting on this day.">
+              <SectionCard title="Appointments by status" subtitle="Everything booked for this day.">
                 <OpsStatusDonut counts={counts} />
               </SectionCard>
               <SectionCard
                 title="Cancellations"
-                subtitle="Late cancellations fall inside the clinic's late-cancel window."
+                subtitle="Late means cancelled too close to the appointment, under the clinic's rules."
                 action={<CountBadge count={cancelledCount} tone={lateCount > 0 ? "warning" : "default"} />}
               >
                 <OpsAppointmentList
@@ -301,7 +301,7 @@ export default function OperationsDashboard() {
                   limit={5}
                   emptyText="No cancellations for this day."
                   extra={(a) =>
-                    [a.cancelReasonCode, a.cancelledAt ? `cancelled ${fmtDateTime(a.cancelledAt)}` : ""]
+                    [cancelReasonLabel(a.cancelReasonCode), a.cancelledAt ? `cancelled ${fmtDateTime(a.cancelledAt)}` : ""]
                       .filter(Boolean)
                       .join(" · ")
                   }
@@ -312,7 +312,7 @@ export default function OperationsDashboard() {
             <SectionCard
               id="ops-follow-ups"
               title="Follow-ups"
-              subtitle="Items that need a staff action. Open an item to resolve it."
+              subtitle="Things someone needs to sort out. Open an item to deal with it."
               action={<CountBadge count={num(followUpTotal)} tone="warning" />}
             >
               {num(followUpTotal) === 0 ? (
@@ -320,24 +320,24 @@ export default function OperationsDashboard() {
                   All clear: nothing needs reassignment, no suspected no-shows and no failed reminders.
                 </Typography>
               ) : null}
-              <FollowUpHeading label="Needs reassignment" count={needsReassignment.length} tone="warning" />
+              <FollowUpHeading label="Need a new time" count={needsReassignment.length} tone="warning" />
               <OpsAppointmentList
                 items={needsReassignment}
                 limit={6}
                 showDate
-                emptyText="No appointments flagged for reassignment."
-                extra={(a) => a.reassignmentReason || "Roster changed"}
+                emptyText="No appointments need a new time."
+                extra={(a) => a.reassignmentReason || "Clinician's hours changed"}
               />
               <Divider sx={{ my: 1.5 }} />
               <FollowUpHeading label="Possible no-shows" count={noShowSuggestions.length} tone="error" />
               <OpsAppointmentList
                 items={noShowSuggestions}
-                emptyText="No appointments past the no-show grace period."
-                extra={() => "Past start + grace, not checked in"}
+                emptyText="Everyone due so far has arrived."
+                extra={() => "Not arrived after the start time"}
               />
               <Divider sx={{ my: 1.5 }} />
               <FollowUpHeading
-                label="Failed reminders (simulated)"
+                label="Failed reminders"
                 count={failedReminders.length}
                 tone="warning"
                 action={
@@ -362,8 +362,8 @@ export default function OperationsDashboard() {
               footer={
                 <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
                   {[
-                    { label: "to reassign", value: needsReassignment.length },
-                    { label: "no-show checks", value: noShowSuggestions.length },
+                    { label: "need a new time", value: needsReassignment.length },
+                    { label: "not arrived", value: noShowSuggestions.length },
                     { label: "failed reminders", value: failedReminders.length },
                   ].map((x) => (
                     <Box
@@ -380,8 +380,8 @@ export default function OperationsDashboard() {
               }
             >
               {num(followUpTotal) > 0
-                ? "Appointments affected by roster changes, patients past the no-show grace period and reminders that failed to send."
-                : "Nothing needs reassignment, no suspected no-shows and no failed reminders for this day."}
+                ? "Appointments hit by changes to working hours, patients who have not arrived, and reminders that failed."
+                : "Nothing to rebook, everyone due has arrived and no reminders failed today."}
             </HighlightPanel>
 
             <SectionCard

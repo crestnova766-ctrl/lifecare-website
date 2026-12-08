@@ -9,12 +9,12 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TableContainer from "@mui/material/TableContainer";
 import api from "../../../api/client";
-import { fmtDateTime } from "../../../utils/format";
+import { fmtDateTime, reminderProblemLabel } from "../../../utils/format";
 import { CHANNEL_LABELS, apptErrorMessage, listOf } from "../../../components/appointments/apptUtils";
 
 const STATUS = {
   queued: { label: "Queued", color: "default" },
-  sent_simulated: { label: "Sent (simulated)", color: "success" },
+  sent_simulated: { label: "Sent (demo)", color: "success" },
   failed: { label: "Failed", color: "error" },
   cancelled: { label: "Cancelled", color: "default" },
 };
@@ -70,9 +70,9 @@ export default function AppointmentReminders({ appointmentId, refreshKey }) {
         <Table size="small" aria-label="Simulated reminders">
           <TableHead>
             <TableRow>
-              <TableCell>Offset</TableCell>
+              <TableCell>When</TableCell>
               <TableCell>Channel</TableCell>
-              <TableCell>Scheduled for</TableCell>
+              <TableCell>Due</TableCell>
               <TableCell>Status</TableCell>
               <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>Detail</TableCell>
             </TableRow>
@@ -91,7 +91,7 @@ export default function AppointmentReminders({ appointmentId, refreshKey }) {
                   <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>
                     {r.status === "sent_simulated" && r.sentAt
                       ? `Sent ${fmtDateTime(r.sentAt)}`
-                      : r.failureReason || (r.attempts ? `${r.attempts} attempt(s)` : "-")}
+                      : reminderProblemLabel(r.failureReason) || (r.attempts ? `${r.attempts} attempt(s)` : "-")}
                   </TableCell>
                 </TableRow>
               );
@@ -100,7 +100,7 @@ export default function AppointmentReminders({ appointmentId, refreshKey }) {
         </Table>
       </TableContainer>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-        Reminders are simulated only. No real email or SMS is sent.
+        Demo mode: no real email or SMS is sent.
       </Typography>
     </Box>
   );

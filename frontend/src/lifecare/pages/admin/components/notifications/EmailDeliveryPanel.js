@@ -85,16 +85,16 @@ export default function EmailDeliveryPanel({ delivery, onSent }) {
               <Chip
                 size="small"
                 color={isSmtp ? "success" : "default"}
-                label={isSmtp ? "Real email on" : "Outbox mode"}
+                label={isSmtp ? "Real email is on" : "Practice mode"}
                 sx={{ borderRadius: tokens.pill, fontWeight: 600 }}
               />
             </Stack>
             <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" } }}>
-              <Fact icon={isSmtp ? <DnsOutlinedIcon fontSize="small" /> : <Inventory2OutlinedIcon fontSize="small" />} label="Transport">
+              <Fact icon={isSmtp ? <DnsOutlinedIcon fontSize="small" /> : <Inventory2OutlinedIcon fontSize="small" />} label="Sending method">
                 {TRANSPORT_LABELS[transport] || transport}
               </Fact>
               <Fact icon={<DnsOutlinedIcon fontSize="small" />} label="Mail server">
-                {delivery?.smtpHost || (isSmtp ? "Not set" : "None (outbox mode)")}
+                {delivery?.smtpHost || (isSmtp ? "Not set" : "None (practice mode)")}
               </Fact>
               <Fact icon={<AlternateEmailRoundedIcon fontSize="small" />} label="From address">
                 {delivery?.from || "Not set"}
@@ -105,8 +105,8 @@ export default function EmailDeliveryPanel({ delivery, onSent }) {
             </Box>
             <Alert severity={isSmtp ? "success" : "info"} variant="outlined" sx={{ mt: 2.5, borderRadius: tokens.radiusSm }}>
               {isSmtp
-                ? "Staff emails are handed to the mail server above. Patient messages are still simulated and never sent."
-                : "Emails are stored in the Email log only. Nothing leaves the server, so this is safe for demos. Patient messages are always simulated."}
+                ? "Staff emails go out through the mail server above. Messages to patients are still never really sent."
+                : "Emails are only saved in the Email log. Nothing is sent, so this is safe for demos. Messages to patients are never really sent."}
             </Alert>
           </CardContent>
         </Card>

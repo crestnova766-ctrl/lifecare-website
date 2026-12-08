@@ -79,8 +79,8 @@ export default function ClinicSetupOpeningHours({ clinic, onSaved }) {
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Bookable slots exist only where these hours overlap a provider roster. Closing a day or shortening hours removes
-        future capacity for new bookings; existing appointments are not removed.
+        Patients can only book when the clinic is open and a clinician is working. Closing a day or shortening hours means
+        fewer free slots for new bookings; existing appointments stay as they are.
       </Typography>
       {showTopError(error, ["openingHours"]) ? (
         <Box sx={{ mb: 2 }}>

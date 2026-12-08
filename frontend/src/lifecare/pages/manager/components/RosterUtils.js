@@ -44,9 +44,9 @@ export function validateRosterForm(f) {
   const s = toMin(f.start);
   const e = toMin(f.end);
   if (Number.isNaN(s)) errs.start = "Use HH:MM";
-  else if (s % 5) errs.start = "Use a 5-minute boundary";
+  else if (s % 5) errs.start = "Use 5-minute steps, e.g. 09:05";
   if (Number.isNaN(e)) errs.end = "Use HH:MM";
-  else if (e % 5) errs.end = "Use a 5-minute boundary";
+  else if (e % 5) errs.end = "Use 5-minute steps, e.g. 17:00";
   if (!errs.start && !errs.end && e <= s) errs.end = "End must be after start";
   const breaks = f.breaks || [];
   const ranges = [];
@@ -57,9 +57,9 @@ export function validateRosterForm(f) {
       errs[`breaks.${i}`] = "Enter both times";
       return;
     }
-    if (bs % 5 || be % 5) errs[`breaks.${i}`] = "Use 5-minute boundaries";
+    if (bs % 5 || be % 5) errs[`breaks.${i}`] = "Use 5-minute steps";
     else if (be <= bs) errs[`breaks.${i}`] = "Break end must be after its start";
-    else if (!errs.start && !errs.end && (bs < s || be > e)) errs[`breaks.${i}`] = "Break must sit inside the shift";
+    else if (!errs.start && !errs.end && (bs < s || be > e)) errs[`breaks.${i}`] = "Break must be inside the working hours";
     else if (ranges.some(([a, z]) => bs < z && be > a)) errs[`breaks.${i}`] = "Breaks overlap";
     ranges.push([bs, be]);
   });

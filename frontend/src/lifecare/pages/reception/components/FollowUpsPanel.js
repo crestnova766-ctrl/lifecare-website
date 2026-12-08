@@ -8,6 +8,7 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Typography from "@mui/material/Typography";
 import { dateTimeLabel, hhmm } from "./f2utils";
+import { reminderProblemLabel } from "../../../utils/format";
 import { SoftCard } from "./frontdeskUi";
 
 function Section({ title, items, tone, render, emptyText }) {
@@ -55,7 +56,7 @@ export default function FollowUpsPanel({ followUps }) {
   return (
     <SoftCard title="Follow-ups" subtitle="Appointments that need someone to act">
       <Section
-        title="Needs reassignment"
+        title="Need a new time"
         tone="warning"
         items={needs}
         emptyText="No appointments need rebooking."
@@ -73,12 +74,12 @@ export default function FollowUpsPanel({ followUps }) {
         title="Possible no-shows"
         tone="error"
         items={noShows}
-        emptyText="No late arrivals past the grace period."
+        emptyText="Everyone due so far has arrived."
         render={(a) => (
           <ListItemButton key={a._id} {...apptLink(a._id)}>
             <ListItemText
               primary={`${hhmm(a.startAt)} · ${a.patient?.refCode || ""} ${a.patient?.alias || ""}`}
-              secondary={`Still booked, not checked in · ${a.provider?.displayName || ""}`}
+              secondary={`Not arrived yet · ${a.provider?.displayName || ""}`}
             />
           </ListItemButton>
         )}
@@ -93,7 +94,7 @@ export default function FollowUpsPanel({ followUps }) {
           <ListItemButton key={r._id} {...apptLink(r.appointment?._id || r.appointmentId)}>
             <ListItemText
               primary={`${r.patient?.refCode || ""} ${r.patient?.alias || ""} · ${r.appointment?.refCode || "appointment"}`}
-              secondary={`${r.failureReason || "Failed"} · was due ${dateTimeLabel(r.scheduledFor)}`}
+              secondary={`${reminderProblemLabel(r.failureReason) || "Failed"} · was due ${dateTimeLabel(r.scheduledFor)}`}
             />
           </ListItemButton>
         )}

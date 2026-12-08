@@ -98,15 +98,15 @@ export default function EmailMessageDrawer({ id, eventLabels = {}, onClose, onRe
               <Chip size="small" color={meta.color} label={meta.label} sx={{ borderRadius: tokens.pill }} />
               <Chip size="small" variant="outlined" label={AUDIENCE_LABELS[msg.audience] || msg.audience || "Staff"} sx={{ borderRadius: tokens.pill }} />
               {msg.audience === "patient" ? (
-                <Chip size="small" color="secondary" variant="outlined" label="Simulated - never sent" sx={{ borderRadius: tokens.pill }} />
+                <Chip size="small" color="secondary" variant="outlined" label="Demo only, never sent" sx={{ borderRadius: tokens.pill }} />
               ) : null}
             </Stack>
 
             <Box sx={{ p: 1.5, borderRadius: tokens.radiusSm, bgcolor: tokens.surfaceMuted, mb: 2 }}>
               <Row label="To">{msg.to || "No address"}</Row>
-              {msg.deliveredTo && msg.deliveredTo !== msg.to ? <Row label="Delivered to">{msg.deliveredTo} (redirect)</Row> : null}
+              {msg.deliveredTo && msg.deliveredTo !== msg.to ? <Row label="Actually sent to">{msg.deliveredTo} (all demo emails go here)</Row> : null}
               <Row label="Event">{eventLabels[msg.event] || msg.event || "-"}</Row>
-              <Row label="Transport">{msg.transport || "-"}</Row>
+              <Row label="Sending method">{msg.transport || "-"}</Row>
               <Row label="Created">{fmtWhen(msg.createdAt) || "-"}</Row>
               <Row label="Sent">{fmtWhen(msg.sentAt) || "-"}</Row>
               <Row label="Attempts">{msg.attempts ?? 0}</Row>

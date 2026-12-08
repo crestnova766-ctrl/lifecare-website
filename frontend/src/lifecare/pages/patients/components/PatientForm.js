@@ -15,7 +15,7 @@ import { useTheme } from "@mui/material/styles";
 import api from "../../../api/client";
 import { CHANNEL_LABELS, apptErrorMessage, fieldErrors, idOf, listOf } from "../../../components/appointments/apptUtils";
 
-export const FICTIONAL_NOTICE = "Fictional patient references only - never enter real patient or clinical information.";
+export const FICTIONAL_NOTICE = "Demo data only: use made-up patients. Never enter real people or medical details.";
 
 const emptyForm = {
   refCode: "",
@@ -83,11 +83,11 @@ export default function PatientForm({ patient, onSaved, onCancel, submitLabel, d
   const submit = async (e) => {
     e.preventDefault();
     if (!form.alias.trim()) {
-      setError({ message: "Alias is required.", fields: { alias: "Enter a made-up alias" } });
+      setError({ message: "A name is required.", fields: { alias: "Enter a made-up name" } });
       return;
     }
     if (!isEdit && form.refCode.trim() && !/^PT-\d{4,6}$/.test(form.refCode.trim())) {
-      setError({ message: "Check the reference code.", fields: { refCode: "Format PT-1234 (4-6 digits), or leave blank" } });
+      setError({ message: "Check the patient number.", fields: { refCode: "Use PT followed by 4-6 digits, e.g. PT-1234, or leave blank" } });
       return;
     }
     setSaving(true);
@@ -121,21 +121,21 @@ export default function PatientForm({ patient, onSaved, onCancel, submitLabel, d
         )}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <TextField
-            label="Reference code"
+            label="Patient number"
             value={form.refCode}
             onChange={set("refCode")}
             disabled={isEdit}
             placeholder="Auto (PT-xxxx)"
-            helperText={errs.refCode || (isEdit ? "Reference codes cannot be changed" : "Leave blank to auto-generate")}
+            helperText={errs.refCode || (isEdit ? "The patient number cannot be changed" : "Leave blank to create one automatically")}
             error={Boolean(errs.refCode)}
             sx={{ flex: 1 }}
           />
           <TextField
-            label="Alias"
+            label="Name"
             required
             value={form.alias}
             onChange={set("alias")}
-            helperText={errs.alias || "A made-up alias, e.g. Blue Heron"}
+            helperText={errs.alias || "A made-up name, e.g. Blue Heron"}
             error={Boolean(errs.alias)}
             slotProps={{ htmlInput: { maxLength: 80 } }}
             sx={{ flex: 2 }}
@@ -143,21 +143,21 @@ export default function PatientForm({ patient, onSaved, onCancel, submitLabel, d
         </Stack>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <TextField
-            label="Simulated email"
+            label="Email (demo)"
             type="email"
             value={form.simEmail}
             onChange={set("simEmail")}
             placeholder="heron@example.test"
-            helperText={errs.simEmail || "Simulation only - nothing is sent"}
+            helperText={errs.simEmail || "Demo only: nothing is sent"}
             error={Boolean(errs.simEmail)}
             sx={{ flex: 1 }}
           />
           <TextField
-            label="Simulated phone"
+            label="Phone (demo)"
             value={form.simPhone}
             onChange={set("simPhone")}
             placeholder="+00 0000 0000"
-            helperText={errs.simPhone || "Simulation only"}
+            helperText={errs.simPhone || "Demo only: nothing is sent"}
             error={Boolean(errs.simPhone)}
             sx={{ flex: 1 }}
           />
@@ -197,7 +197,7 @@ export default function PatientForm({ patient, onSaved, onCancel, submitLabel, d
         </Stack>
         <FormControlLabel
           control={<Switch checked={Boolean(form.reminderOptIn)} onChange={set("reminderOptIn")} />}
-          label="Opted in to (simulated) appointment reminders"
+          label="Send appointment reminders"
         />
         <Stack direction="row" spacing={1} justifyContent="flex-end">
           {onCancel && (
@@ -221,7 +221,7 @@ export function PatientFormDialog({ open, patient, onClose, onSaved, defaultClin
   return (
     <Dialog slotProps={{ paper: { sx: { borderRadius: fullScreen ? 0 : "24px" } } }} open={open} onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen} aria-labelledby="patient-form-title">
       <DialogTitle id="patient-form-title">
-        {patient?._id ? `Edit patient ${patient.refCode || ""}` : "New fictional patient"}
+        {patient?._id ? `Edit patient ${patient.refCode || ""}` : "New patient"}
       </DialogTitle>
       <DialogContent dividers>
         {open && <PatientForm patient={patient} onSaved={onSaved} onCancel={onClose} defaultClinicId={defaultClinicId} />}

@@ -98,7 +98,7 @@ export default function RosterTemplateDialog({ open, initial, services, saving, 
   return (
     <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
       <form onSubmit={submit} noValidate>
-        <DialogTitle>{initial ? "Edit roster block" : "Add roster block"}</DialogTitle>
+        <DialogTitle>{initial ? "Edit working hours" : "Add working hours"}</DialogTitle>
         <DialogContent dividers>
           <Stack gap={2}>
             {showTopError(error, ["weekday", "start", "end", "breaks", "effectiveFrom", "effectiveTo", "serviceIds"]) ? (
@@ -206,29 +206,29 @@ export default function RosterTemplateDialog({ open, initial, services, saving, 
             <Stack direction={{ xs: "column", sm: "row" }} gap={2}>
               <TextField
                 type="date"
-                label="Effective from"
+                label="Starts on"
                 value={form.effectiveFrom}
                 onChange={(e) => set("effectiveFrom", e.target.value)}
                 slotProps={shrink}
                 error={!!err("effectiveFrom")}
-                helperText={err("effectiveFrom") || "First day this block applies"}
+                helperText={err("effectiveFrom") || "First day these hours apply"}
                 fullWidth
                 required
               />
               <TextField
                 type="date"
-                label="Effective to (optional)"
+                label="Ends on (optional)"
                 value={form.effectiveTo}
                 onChange={(e) => set("effectiveTo", e.target.value)}
                 slotProps={shrink}
                 error={!!err("effectiveTo")}
-                helperText={err("effectiveTo") || "Leave empty for open-ended"}
+                helperText={err("effectiveTo") || "Leave empty if there is no end date"}
                 fullWidth
               />
             </Stack>
 
             <Box>
-              <Typography variant="subtitle2">Services in this block</Typography>
+              <Typography variant="subtitle2">Services offered in these hours</Typography>
               <Typography variant="body2" color="text.secondary">
                 Leave all unticked to allow every service the provider offers.
               </Typography>

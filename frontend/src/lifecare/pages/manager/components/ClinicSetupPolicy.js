@@ -13,32 +13,32 @@ import api from "../../../api/client";
 import { ErrorAlert } from "../../../components";
 import { fieldErr, fieldErrPrefix, showTopError } from "./OpsShared";
 
-const CHANNEL_LABEL = { email_sim: "Email (simulated)", sms_sim: "SMS (simulated)" };
+const CHANNEL_LABEL = { email_sim: "Email", sms_sim: "SMS" };
 
 const FIELDS = [
   {
     key: "lateCancelWindowHours",
-    label: "Late-cancel window",
+    label: "Late cancellation (hours before)",
     unit: "hours",
     min: 0,
     max: 168,
-    help: "Cancellations made less than this many hours before the start count as late cancellations in KPIs. A wider window labels more cancellations as late.",
+    help: "A cancellation made less than this many hours before the appointment counts as late. A bigger number means more cancellations count as late.",
   },
   {
     key: "bookingHorizonDays",
-    label: "Booking horizon",
+    label: "Book up to (days ahead)",
     unit: "days",
     min: 1,
     max: 365,
-    help: "How far ahead slots can be booked. A longer horizon opens more future capacity and tends to raise median lead time.",
+    help: "How far ahead patients can be booked. A bigger number opens more future slots, and patients tend to book further ahead.",
   },
   {
     key: "noShowGraceMinutes",
-    label: "No-show grace period",
+    label: "Not-arrived alert (minutes)",
     unit: "min",
     min: 0,
     max: 240,
-    help: "Minutes after the start time before a booked patient who has not arrived is suggested as a possible no-show on the dashboard.",
+    help: "How many minutes after the start time a patient who has not arrived is flagged as a possible no-show.",
   },
 ];
 
@@ -62,7 +62,7 @@ function parseOffsets(text) {
   const nums = parts.map(Number);
   if (nums.some((n) => !Number.isInteger(n) || n < 1 || n > 168)) return { error: "Whole hours between 1 and 168" };
   if (nums.length > 3) return { error: "At most 3 reminders" };
-  if (new Set(nums).size !== nums.length) return { error: "Each offset only once" };
+  if (new Set(nums).size !== nums.length) return { error: "Use each number only once" };
   return { value: nums.sort((a, b) => b - a) };
 }
 
@@ -142,10 +142,10 @@ export default function ClinicSetupPolicy({ clinicId, clinicName, policies, onSa
         <Chip
           size="small"
           color={overrideCount ? "primary" : "default"}
-          label={overrideCount ? `${overrideCount} override${overrideCount === 1 ? "" : "s"} active` : "Using global defaults"}
+          label={overrideCount ? `${overrideCount} clinic-specific setting${overrideCount === 1 ? "" : "s"}` : "Using the standard settings"}
         />
         <Typography variant="body2" color="text.secondary">
-          Leave a field empty to inherit the global default. Overrides apply to {clinicName || "this clinic"} only.
+          Leave a field empty to use the standard setting. Anything you fill in applies to {clinicName || "this clinic"} only.
         </Typography>
       </Stack>
       {showTopError(error, ["lateCancelWindowHours", "reminderOffsetsHours", "bookingHorizonDays", "noShowGraceMinutes", "defaultReminderChannel"]) ? (
@@ -165,13 +165,13 @@ export default function ClinicSetupPolicy({ clinicId, clinicName, policies, onSa
             type="number"
             label={def.label}
             value={form[def.key]}
-            placeholder={`${global[def.key] ?? ""} (global)`}
+            placeholder={`${global[def.key] ?? ""} (standard)`}
             onChange={(e) => set(def.key, e.target.value)}
             error={!!err(def.key)}
             helperText={
               <>
                 <strong>
-                  Global default: {global[def.key] ?? "-"} {def.unit}.
+                  Standard: {global[def.key] ?? "-"} {def.unit}.
                 </strong>{" "}
                 {err(def.key) || def.help}
               </>
@@ -185,16 +185,16 @@ export default function ClinicSetupPolicy({ clinicId, clinicName, policies, onSa
           />
         ))}
         <TextField
-          label="Reminder offsets"
+          label="Send reminders (hours before)"
           value={form.reminderOffsetsHours}
-          placeholder={`${fmtOffsets(global.reminderOffsetsHours)} (global)`}
+          placeholder={`${fmtOffsets(global.reminderOffsetsHours)} (standard)`}
           onChange={(e) => set("reminderOffsetsHours", e.target.value)}
           error={!!err("reminderOffsetsHours")}
           helperText={
             <>
-              <strong>Global default: {fmtOffsets(global.reminderOffsetsHours) || "-"} hours before.</strong>{" "}
+              <strong>Standard: {fmtOffsets(global.reminderOffsetsHours) || "-"} hours before.</strong>{" "}
               {err("reminderOffsetsHours") ||
-                "Up to 3 comma-separated hours before the appointment when a simulated reminder is queued (e.g. 48, 24). Used for appointments booked after saving."}
+                "Up to 3 numbers, separated by commas, e.g. 48, 24. Applies to appointments booked after you save."}
             </>
           }
           slotProps={{
@@ -211,30 +211,30 @@ export default function ClinicSetupPolicy({ clinicId, clinicName, policies, onSa
           error={!!err("defaultReminderChannel")}
           helperText={
             <>
-              <strong>Global default: {CHANNEL_LABEL[global.defaultReminderChannel] || "-"}.</strong>{" "}
+              <strong>Standard: {CHANNEL_LABEL[global.defaultReminderChannel] || "-"}.</strong>{" "}
               {err("defaultReminderChannel") ||
-                "Channel for patients without a preference. Simulated only: no real messages are sent."}
+                "Used for patients who have not chosen email or SMS. Demo: no real messages are sent."}
             </>
           }
           slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
           fullWidth
         >
           <MenuItem value="">
-            <em>Use global default</em>
+            <em>Use the standard setting</em>
           </MenuItem>
-          <MenuItem value="email_sim">Email (simulated)</MenuItem>
-          <MenuItem value="sms_sim">SMS (simulated)</MenuItem>
+          <MenuItem value="email_sim">Email</MenuItem>
+          <MenuItem value="sms_sim">SMS</MenuItem>
         </TextField>
       </Box>
       <Stack direction="row" gap={1} sx={{ mt: 2 }} flexWrap="wrap">
         <Button variant="contained" onClick={() => save()} disabled={!dirty || saving}>
-          {saving ? "Saving..." : "Save clinic policy"}
+          {saving ? "Saving..." : "Save clinic rules"}
         </Button>
         <Button onClick={() => setForm(initial)} disabled={!dirty || saving}>
           Reset
         </Button>
         <Button color="inherit" onClick={clearAll} disabled={!overrideCount || saving}>
-          Remove all overrides
+          Use standard settings for everything
         </Button>
       </Stack>
     </Box>

@@ -31,7 +31,7 @@ function DarkTooltip({ active, payload, label }) {
         {row.booked} booked
       </Typography>
       <Typography variant="caption" sx={{ opacity: 0.75 }}>
-        {row.capacitySlots} capacity slots
+        {row.capacitySlots} slots available
       </Typography>
     </Box>
   );

@@ -106,7 +106,7 @@ export const STATUS_LABELS = {
   no_show: "No-show",
   rescheduled: "Rescheduled",
   queued: "Queued",
-  sent_simulated: "Sent (simulated)",
+  sent_simulated: "Sent (demo)",
   failed: "Failed",
   success: "Success",
   denied: "Denied",
@@ -121,6 +121,29 @@ export function statusLabel(status) {
   if (STATUS_LABELS[status]) return STATUS_LABELS[status];
   const s = String(status).replace(/_/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Plain wording for a reminder failure reason (older records say "Simulated delivery failure (...)").
+export function reminderProblemLabel(reason) {
+  if (!reason) return "";
+  if (/^simulated delivery failure/i.test(reason)) return "Could not be delivered (demo failure)";
+  if (/^appointment (is )?no longer active/i.test(reason)) return "Appointment was cancelled or moved";
+  return reason;
+}
+
+// Readable labels for cancellation reason codes (the seeded list; unknown codes are tidied up).
+export const CANCEL_REASON_LABELS = {
+  PATIENT_REQUEST: "Patient request",
+  ILLNESS: "Patient unwell",
+  TRANSPORT: "Transport problem",
+  WORK_FAMILY: "Work or family commitment",
+  CLINIC_CHANGE: "Clinic-initiated change",
+  OTHER: "Other",
+};
+
+export function cancelReasonLabel(code) {
+  if (!code) return "";
+  return CANCEL_REASON_LABELS[code] || String(code).replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 }
 
 export const ROLE_LABELS = {

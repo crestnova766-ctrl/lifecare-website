@@ -40,14 +40,14 @@ function RosterTable({ rows }) {
   );
   return (
     <TableContainer component={Paper} elevation={0} sx={softPaperSx}>
-      <Table size="small" aria-label="My weekly roster">
+      <Table size="small" aria-label="My weekly working hours">
         <TableHead>
           <TableRow>
             <TableCell>Day</TableCell>
             <TableCell>Clinic</TableCell>
             <TableCell>Hours</TableCell>
             <TableCell>Breaks</TableCell>
-            <TableCell>Effective</TableCell>
+            <TableCell>From</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -167,7 +167,7 @@ export default function MyAvailabilityPage() {
       flagged > 0
         ? {
             severity: "warning",
-            text: `Saved. ${plural(flagged, "future appointment")} ${flagged === 1 ? "was" : "were"} flagged for reassignment - reception will rebook ${flagged === 1 ? "it" : "them"}.`,
+            text: `Saved. ${plural(flagged, "future appointment")} ${flagged === 1 ? "now clashes" : "now clash"} with this time. Reception will find ${flagged === 1 ? "it a new time" : "them new times"}.`,
           }
         : { severity: "success", text: "Saved. No booked appointments clash with this time." }
     );
@@ -207,7 +207,7 @@ export default function MyAvailabilityPage() {
     <Box>
       <PageHeader
         title="My availability"
-        subtitle="Your weekly roster and leave. Clinic managers maintain the roster."
+        subtitle="Your weekly working hours and time off. Your clinic manager sets the working hours."
         actions={
           <Button startIcon={<AddIcon />} sx={darkPillSx} onClick={() => setDialogOpen(true)}>
             Add leave / block time
@@ -222,14 +222,14 @@ export default function MyAvailabilityPage() {
       )}
       {deleteError && <ErrorAlert error={deleteError} />}
 
-      <CardTitle sx={{ mb: 1.5 }}>Weekly roster</CardTitle>
+      <CardTitle sx={{ mb: 1.5 }}>Weekly working hours</CardTitle>
       {rosters.error && <ErrorAlert error={rosters.error} onRetry={rosters.reload} />}
       {rosters.loading && !rosters.data ? (
         <LoadingBlock />
       ) : (
         !rosters.error &&
         (rosterRows.length === 0 ? (
-          <EmptyState title="No roster yet" message="Your clinic manager has not set up your weekly sessions." />
+          <EmptyState title="No working hours yet" message="Your clinic manager has not set up your weekly hours." />
         ) : (
           <RosterTable rows={rosterRows} />
         ))
@@ -269,7 +269,7 @@ export default function MyAvailabilityPage() {
       <ConfirmDialog
         open={!!toDelete}
         title="Remove this leave / blocked time?"
-        message="The time becomes available for booking again if it is inside your roster."
+        message="Patients can book this time again if it is within your working hours."
         confirmText="Remove"
         busy={deleting}
         onConfirm={confirmDelete}

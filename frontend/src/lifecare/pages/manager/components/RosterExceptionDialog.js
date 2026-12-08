@@ -186,7 +186,7 @@ export default function RosterExceptionDialog({ open, clinicName, saving, error,
               <MenuItem value="all">All clinics</MenuItem>
             </TextField>
             <TextField
-              label="Reason (optional, no clinical detail)"
+              label="Reason (optional, no medical details)"
               value={form.reason}
               onChange={(e) => set("reason", e.target.value)}
               error={!!err("reason")}

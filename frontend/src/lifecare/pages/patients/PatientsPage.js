@@ -70,7 +70,7 @@ export default function PatientsPage() {
     <Box>
       <PageHeader
         title="Patients"
-        subtitle="Fictional patient references used for booking and reminders"
+        subtitle="Demo patients you can book and send reminders to"
         actions={
           <Button startIcon={<AddIcon />} sx={darkPillSx} onClick={() => setDialog({ patient: null })}>
             New patient
@@ -84,7 +84,7 @@ export default function PatientsPage() {
         <Box sx={{ px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 2.75 }, pb: 2 }}>
           <TextField
             label="Search"
-            placeholder="Reference code (PT-0001) or alias"
+            placeholder="Patient number (PT-0001) or name"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             fullWidth
@@ -111,7 +111,7 @@ export default function PatientsPage() {
         ) : rows.length === 0 && !error ? (
           <EmptyState
             title={q ? "No matching patients" : "No patients yet"}
-            message={q ? `Nothing matches "${q}". Check the reference code or alias.` : "Register the first fictional patient to start booking."}
+            message={q ? `Nothing matches "${q}". Check the patient number or name.` : "Register the first patient to start booking."}
             action={
               <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setDialog({ patient: null })}>
                 New patient
@@ -126,8 +126,8 @@ export default function PatientsPage() {
                   <TableRow>
                     <TableCell>Ref code</TableCell>
                     <TableCell>Alias</TableCell>
-                    <TableCell sx={hideXs}>Simulated contact</TableCell>
-                    <TableCell sx={hideXs}>Preferred channel</TableCell>
+                    <TableCell sx={hideXs}>Contact (demo)</TableCell>
+                    <TableCell sx={hideXs}>Reminders by</TableCell>
                     <TableCell sx={hideXs}>Reminders</TableCell>
                     <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>Home clinic</TableCell>
                     <TableCell align="right">Actions</TableCell>
@@ -147,7 +147,7 @@ export default function PatientsPage() {
                           size="small"
                           variant="outlined"
                           color={p.reminderOptIn === false ? "default" : "success"}
-                          label={p.reminderOptIn === false ? "Opted out" : "Opted in"}
+                          label={p.reminderOptIn === false ? "Reminders off" : "Reminders on"}
                         />
                       </TableCell>
                       <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>{p.homeClinic?.name || "-"}</TableCell>

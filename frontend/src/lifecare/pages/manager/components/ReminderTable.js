@@ -13,17 +13,18 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import ReplayIcon from "@mui/icons-material/Replay";
 import { dateTimeLabel } from "../../reception/components/f2utils";
+import { reminderProblemLabel } from "../../../utils/format";
 
 export const REMINDER_STATUS = {
   queued: { label: "Queued", color: "default" },
-  sent_simulated: { label: "Sent (simulated)", color: "success" },
+  sent_simulated: { label: "Sent (demo)", color: "success" },
   failed: { label: "Failed", color: "error" },
   cancelled: { label: "Cancelled", color: "default" },
 };
 
 export const CHANNEL_LABELS = {
-  email_sim: "Email (simulated)",
-  sms_sim: "SMS (simulated)",
+  email_sim: "Email",
+  sms_sim: "SMS",
 };
 
 export function ReminderStatusChip({ status }) {
@@ -37,13 +38,13 @@ export default function ReminderTable({ rows, onRetry, retryingId }) {
       <Table size="small" aria-label="Reminder queue">
         <TableHead>
           <TableRow sx={{ "& th": { whiteSpace: "nowrap" } }}>
-            <TableCell>Scheduled for</TableCell>
+            <TableCell>Due</TableCell>
             <TableCell>Channel</TableCell>
             <TableCell>Patient</TableCell>
             <TableCell>Appointment</TableCell>
             <TableCell>Status</TableCell>
             <TableCell>Sent at</TableCell>
-            <TableCell>Failure reason</TableCell>
+            <TableCell>Problem</TableCell>
             <TableCell align="right">Action</TableCell>
           </TableRow>
         </TableHead>
@@ -87,7 +88,7 @@ export default function ReminderTable({ rows, onRetry, retryingId }) {
                   <ReminderStatusChip status={r.status} />
                 </TableCell>
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{r.sentAt ? dateTimeLabel(r.sentAt) : "-"}</TableCell>
-                <TableCell sx={{ minWidth: 140 }}>{r.failureReason || "-"}</TableCell>
+                <TableCell sx={{ minWidth: 140 }}>{reminderProblemLabel(r.failureReason) || "-"}</TableCell>
                 <TableCell align="right">
                   {r.status === "failed" && (
                     <Button

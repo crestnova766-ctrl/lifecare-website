@@ -231,8 +231,8 @@ export const KPI_META = [
   { key: "utilisation", label: "Utilisation", kind: "rate", drill: "attended", better: "high", aliases: ["utilization", "slotUtilisation"] },
   { key: "cancellationRate", label: "Cancellation rate", kind: "rate", drill: "cancelled", better: "low", aliases: ["cancellation_rate"] },
   { key: "lateCancellationRate", label: "Late-cancellation rate", kind: "rate", drill: "late_cancelled", better: "low", aliases: ["late_cancellation_rate"] },
-  { key: "medianLeadTimeDays", label: "Median lead time", kind: "days", drill: "all", better: null, aliases: ["medianLeadTime", "leadTime"] },
-  { key: "unusedCapacity", label: "Unused capacity", kind: "capacity", drill: "all", better: "low", aliases: ["unused"] },
+  { key: "medianLeadTimeDays", label: "Days booked ahead", kind: "days", drill: "all", better: null, aliases: ["medianLeadTime", "leadTime"] },
+  { key: "unusedCapacity", label: "Unused time", kind: "capacity", drill: "all", better: "low", aliases: ["unused"] },
   { key: "averageDelayMinutes", label: "Average delay", kind: "minutes", drill: "attended", better: "low", aliases: ["averageDelay", "avgDelay"] },
 ];
 
@@ -276,19 +276,19 @@ export function kpiCaption(kpis, meta) {
   const n = raw.numerator;
   const d = raw.denominator;
   if (meta.kind === "rate" && isNum(n) && isNum(d)) {
-    if (meta.key === "utilisation") return `${fmtNumber(n)} / ${fmtNumber(d)} min`;
-    return `${fmtNumber(n)} / ${fmtNumber(d)} appointments`;
+    if (meta.key === "utilisation") return `${fmtNumber(n)} of ${fmtNumber(d)} min used`;
+    return `${fmtNumber(n)} of ${fmtNumber(d)} appointments`;
   }
   if (meta.kind === "capacity") {
     const parts = [];
     if (isNum(raw.availableMinutes) && isNum(raw.bookedMinutes)) {
-      parts.push(`${fmtNumber(raw.availableMinutes)} - ${fmtNumber(raw.bookedMinutes)} min`);
+      parts.push(`${fmtNumber(raw.availableMinutes)} min available, ${fmtNumber(raw.bookedMinutes)} booked`);
     }
-    if (isNum(raw.slots)) parts.push(`${fmtNumber(raw.slots)} slots`);
-    return parts.join(" | ");
+    if (isNum(raw.slots)) parts.push(`about ${fmtNumber(raw.slots)} free slots`);
+    return parts.join(" · ");
   }
   if (isNum(raw.n)) {
-    return meta.kind === "minutes" ? `mean of ${fmtNumber(raw.n)} seen appointments` : `median of ${fmtNumber(raw.n)} appointments`;
+    return meta.kind === "minutes" ? `average of ${fmtNumber(raw.n)} appointments` : `typical value across ${fmtNumber(raw.n)} appointments`;
   }
   if (isNum(n) && isNum(d)) return `${fmtNumber(n)} / ${fmtNumber(d)}`;
   return "";
@@ -311,51 +311,51 @@ export const DEFAULT_DEFINITIONS = [
   {
     key: "noShowRate",
     name: "No-show rate",
-    numerator: "No-show appointments",
-    denominator: "Eligible scheduled appointments (attended + no-show) starting in the period",
-    exclusions: "Cancelled, late-cancelled and rescheduled appointments (cancellations are reported separately)",
+    numerator: "Appointments the patient did not turn up for",
+    denominator: "Appointments that were attended or missed in the period",
+    exclusions: "Cancelled, moved and upcoming appointments (cancellations have their own rate)",
   },
   {
     key: "utilisation",
     name: "Utilisation",
-    numerator: "Attended appointment minutes",
-    denominator: "Available minutes (rostered time minus breaks and leave/blocked exceptions)",
-    exclusions: "Time outside rosters",
+    numerator: "Minutes of appointments that patients attended",
+    denominator: "Minutes clinicians were working, after breaks, leave and blocked time",
+    exclusions: "Time outside working hours",
   },
   {
     key: "cancellationRate",
     name: "Cancellation rate",
-    numerator: "Cancelled + late-cancelled appointments",
-    denominator: "All non-rescheduled appointments starting in the period",
-    exclusions: "Rescheduled appointments (the replacement appointment is counted instead)",
+    numerator: "Cancelled appointments, including late cancellations",
+    denominator: "All appointments in the period, except ones moved to a new time",
+    exclusions: "Moved appointments (only the new appointment is counted)",
   },
   {
     key: "lateCancellationRate",
     name: "Late-cancellation rate",
-    numerator: "Late-cancelled appointments (inside the clinic's late-cancel window)",
-    denominator: "All non-rescheduled appointments starting in the period",
-    exclusions: "Rescheduled appointments",
+    numerator: "Appointments cancelled too close to the start time, under the clinic's rules",
+    denominator: "All appointments in the period, except ones moved to a new time",
+    exclusions: "Moved appointments",
   },
   {
     key: "medianLeadTimeDays",
-    name: "Median lead time",
-    numerator: "Median of (start time - booking time), in days",
-    denominator: "Appointments starting in the period",
-    exclusions: "Rescheduled appointments",
+    name: "Days booked ahead",
+    numerator: "The typical (middle) number of days between booking and the appointment",
+    denominator: "Appointments in the period",
+    exclusions: "Moved appointments",
   },
   {
     key: "unusedCapacity",
-    name: "Unused capacity",
-    numerator: "Available minutes - booked minutes of active appointments",
-    denominator: "Shown in minutes and equivalent slots",
-    exclusions: "Cancelled and rescheduled appointments do not occupy capacity",
+    name: "Unused time",
+    numerator: "Working minutes not taken by booked, arrived or attended appointments",
+    denominator: "Shown in minutes and as 15-minute slots",
+    exclusions: "Cancelled, missed and moved appointments free up their time",
   },
   {
     key: "averageDelayMinutes",
     name: "Average delay",
-    numerator: "Mean of (seen time - scheduled start), in minutes",
-    denominator: "Appointments where a seen time was recorded",
-    exclusions: "Appointments without arrival/seen data",
+    numerator: "Average minutes between the appointment time and when the patient was seen",
+    denominator: "Appointments where the time seen was recorded",
+    exclusions: "Appointments with no time seen recorded",
   },
 ];
 

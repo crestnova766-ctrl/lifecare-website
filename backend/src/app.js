@@ -29,6 +29,7 @@ import auditRoutes from "./modules/audit/audit.routes.js";
 import unmetRoutes from "./modules/unmet/unmet.routes.js";
 import notificationsRoutes from "./modules/notifications/notifications.routes.js";
 import customerRoutes from "./modules/customer/customer.routes.js";
+import publicRoutes from "./modules/public/public.routes.js";
 
 // Options:
 //   clientUrl  - extra allowed CORS origin (dev: the CRA server on :5173)
@@ -46,6 +47,7 @@ export function createApp({ clientUrl = "http://localhost:5173", trustProxy = "l
   // Public
   v1.use("/health", healthRoutes);
   v1.use("/auth", authRoutes); // login/forgot/reset are public; /me etc. authenticate inside
+  v1.use("/public", publicRoutes); // read-only data for the public home page (clinic names, hours, services)
   v1.use("/customer", customerRoutes); // patient portal: own cookie and auth; 404 unless CUSTOMER_PORTAL_ENABLED
 
   // Everything below requires a signed-in staff user. Role and clinic checks happen inside each router.

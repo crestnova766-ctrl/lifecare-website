@@ -17,16 +17,16 @@ import { DarkTooltip, axisProps, barProps, chartColors, gridProps, yAxisProps } 
 import { SeriesLegend } from "./AnalyticsTrendChart";
 import { fmtNumber, fmtRate, fmtYmd, idOf, isNum, kpiValue, toPercent } from "./AnalyticsHelpers";
 
-export const SCENARIO_LABEL = "Estimate - not a verified clinical improvement.";
+export const SCENARIO_LABEL = "An estimate only. It does not prove that care would improve.";
 
 export const SCENARIO_METRICS = [
   { key: "availableSlots", label: "Available slots", short: "Available", kind: "count", better: "high" },
-  { key: "bookableSlots", label: "Bookable slots", short: "Bookable", kind: "count", better: "high" },
-  { key: "expectedNoShowRate", label: "Expected no-show rate", short: "No-show", kind: "rate", better: "low" },
-  { key: "expectedAttended", label: "Expected attended", short: "Attended", kind: "count", better: "high" },
+  { key: "bookableSlots", label: "Slots patients can book", short: "Bookable", kind: "count", better: "high" },
+  { key: "expectedNoShowRate", label: "Likely no-show rate", short: "No-show", kind: "rate", better: "low" },
+  { key: "expectedAttended", label: "Likely to attend", short: "Attended", kind: "count", better: "high" },
   { key: "utilisation", label: "Utilisation", short: "Utilisation", kind: "rate", better: "high" },
-  { key: "unservedDemand", label: "Unserved demand", short: "Unserved", kind: "count", better: "low" },
-  { key: "overflowRisk", label: "Overflow risk (arrivals above capacity)", kind: "count", better: "low" },
+  { key: "unservedDemand", label: "Patients who could not be booked", short: "Not booked", kind: "count", better: "low" },
+  { key: "overflowRisk", label: "Risk of more patients than slots", kind: "count", better: "low" },
 ];
 
 function fmtMetric(m, v) {
@@ -71,7 +71,7 @@ function DeltaChip({ metric, delta }) {
       color={color}
       variant={zero ? "outlined" : "filled"}
       label={zero ? "No change" : text}
-      aria-label={zero ? "No change" : `${text}, ${good ? "improvement" : "worse"} versus baseline`}
+      aria-label={zero ? "No change" : `${text}, ${good ? "better" : "worse"} than the real period`}
     />
   );
 }
@@ -91,7 +91,7 @@ export function summariseAssumptions(assumptions, services = [], baselineAssumpt
   }
   parts.push(`Reserved ${Math.round(assumptions.reservedSlotsPct || 0)}%`);
   const ob = Math.round(assumptions.overbookingPct || 0);
-  parts.push(ob ? `Overbooking ${ob}% (simulation only)` : "No overbooking");
+  parts.push(ob ? `Overbooking ${ob}% (what-if only)` : "No overbooking");
   const lengths = assumptions.appointmentLengthByService || {};
   const baseLengths = baselineAssumptions?.appointmentLengthByService || null;
   const changed = Object.entries(lengths)
@@ -108,7 +108,7 @@ export function summariseAssumptions(assumptions, services = [], baselineAssumpt
 }
 
 /** Baseline vs scenario table, delta chips and grouped bar charts. */
-export default function ScenarioResults({ result, services, title = "Baseline vs scenario" }) {
+export default function ScenarioResults({ result, services, title = "Real period vs what-if" }) {
   if (!result) return null;
   const { baseline = {}, results = {}, deltas = {} } = result;
   const label = result.label || SCENARIO_LABEL;
@@ -131,7 +131,7 @@ export default function ScenarioResults({ result, services, title = "Baseline vs
           {title}
         </Typography>
         {(overbooking || result.simulationOnly) && (
-          <Chip icon={<ScienceOutlinedIcon />} label="SIMULATION ONLY" color="warning" size="small" sx={{ fontWeight: 700 }} />
+          <Chip icon={<ScienceOutlinedIcon />} label="WHAT-IF ONLY" color="warning" size="small" sx={{ fontWeight: 700 }} />
         )}
       </Box>
       <Alert severity="warning" icon={<ScienceOutlinedIcon />} sx={{ mb: 2, fontWeight: 600 }}>
@@ -139,7 +139,7 @@ export default function ScenarioResults({ result, services, title = "Baseline vs
       </Alert>
       {(result.baselineFrom || result.baselineTo) && (
         <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-          Baseline period: {fmtYmd(result.baselineFrom)} to {fmtYmd(result.baselineTo)}
+          Compared with: {fmtYmd(result.baselineFrom)} to {fmtYmd(result.baselineTo)}
         </Typography>
       )}
       {result.assumptions && (

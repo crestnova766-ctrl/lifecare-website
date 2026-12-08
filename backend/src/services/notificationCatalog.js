@@ -45,22 +45,22 @@ export const NOTIFICATION_EVENTS = Object.freeze([
   // Appointments
   {
     event: "appointment.booked", group: "Appointments", label: "Appointment booked",
-    description: "A new appointment for the provider. The patient receives a simulated confirmation.",
+    description: "A new appointment with the provider. The patient gets a demo confirmation (not really sent).",
     defaults: { Provider: on(true, true), ClinicManager: on(false, false), Receptionist: on(false, false) },
   },
   {
     event: "appointment.rescheduled", group: "Appointments", label: "Appointment rescheduled",
-    description: "An appointment moved to a new time or provider. The patient receives a simulated update.",
+    description: "An appointment moved to a new time or provider. The patient gets a demo update (not really sent).",
     defaults: { Provider: on(true, true), ClinicManager: on(false, false), Receptionist: on(false, false) },
   },
   {
     event: "appointment.cancelled", group: "Appointments", label: "Appointment cancelled",
-    description: "Cancellations and late cancellations. The patient receives a simulated notice.",
+    description: "Cancellations and late cancellations. The patient gets a demo notice (not really sent).",
     defaults: { Provider: on(true, true), ClinicManager: on(true, false), Receptionist: on(false, false) },
   },
   {
-    event: "appointment.needs_reassignment", group: "Appointments", label: "Appointments need reassignment",
-    description: "A roster or leave change left future appointments outside the provider's hours.",
+    event: "appointment.needs_reassignment", group: "Appointments", label: "Appointments need a new time",
+    description: "A change to working hours or leave means some future appointments now fall outside the provider's hours.",
     defaults: { ClinicManager: on(true, true), Receptionist: on(true, true), Provider: on(true, false) },
   },
   {
@@ -70,23 +70,23 @@ export const NOTIFICATION_EVENTS = Object.freeze([
   },
   // Capacity, reminders, rosters, configuration
   {
-    event: "unmet.recorded", group: "Capacity", label: "Unmet request recorded",
-    description: "Demand that could not be booked (no slot, provider unavailable, outside hours).",
+    event: "unmet.recorded", group: "Capacity", label: "Patient could not be booked",
+    description: "Reception noted a patient they could not book (no free time, provider away or clinic closed).",
     defaults: { ClinicManager: on(true, false), Admin: on(false, false) },
   },
   {
     event: "reminders.failed", group: "Reminders", label: "Reminders failed",
-    description: "Simulated reminders that could not be delivered, grouped per clinic and run.",
+    description: "Reminders that could not be delivered, one notice per clinic each time reminders are sent.",
     defaults: { Receptionist: on(true, false), ClinicManager: on(true, true) },
   },
   {
-    event: "roster.leave_changed", group: "Rosters", label: "Leave or blocked time changed",
+    event: "roster.leave_changed", group: "Working hours", label: "Leave or blocked time changed",
     description: "Leave or blocked time added or removed for a provider.",
     defaults: { Provider: on(true, true), ClinicManager: on(true, false) },
   },
   {
-    event: "policy.updated", group: "Configuration", label: "Policy settings changed",
-    description: "Global or clinic policy (cancellation window, reminder offsets, horizon, grace period) changed.",
+    event: "policy.updated", group: "Configuration", label: "Clinic rules changed",
+    description: "The standard or a clinic's rules changed (late cancellation, reminder times, how far ahead to book, not-arrived alert).",
     defaults: { ClinicManager: on(true, true), Admin: on(true, false) },
   },
 ].map((e) => Object.freeze({ direct: false, ...e })));
