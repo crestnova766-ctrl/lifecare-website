@@ -49,7 +49,7 @@ export default function EmailDeliveryPanel({ delivery, onSent }) {
   const [touched, setTouched] = useState(false);
 
   const transport = delivery?.transport || "outbox";
-  const isSmtp = transport === "smtp";
+  const isSmtp = transport === "smtp" || transport === "brevo";
 
   const send = async (e) => {
     e.preventDefault();

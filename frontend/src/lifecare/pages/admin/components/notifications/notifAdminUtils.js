@@ -20,10 +20,17 @@ export const AUDIENCE_LABELS = { staff: "Staff", patient: "Patient" };
 export const TRANSPORT_LABELS = {
   outbox: "Practice mode (saved here, nothing is sent)",
   smtp: "Real email (through a mail server)",
+  brevo: "Real email (Brevo email service)",
 };
 
 // Example .env block shown on the delivery tab. Values are placeholders, never real secrets.
 export const ENV_EXAMPLE = [
+  "# Option A - Brevo email service (works on Render's free plan)",
+  "EMAIL_TRANSPORT=brevo",
+  "BREVO_API_KEY=your-brevo-api-key",
+  'EMAIL_FROM="LifeCare <you@example.com>"',
+  "",
+  "# Option B - a mail server (SMTP); blocked on Render's free plan",
   "EMAIL_TRANSPORT=smtp",
   "SMTP_HOST=smtp.gmail.com",
   "SMTP_PORT=587",

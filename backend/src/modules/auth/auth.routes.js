@@ -9,7 +9,7 @@ import { asyncHandler, badRequest, unauthorized, HttpError } from "../../middlew
 import { authenticate, signToken, setAuthCookie, clearAuthCookie } from "../../middleware/auth.js";
 import { logAudit } from "../../utils/audit.js";
 import { env } from "../../config/env.js";
-import { emailConfig } from "../../services/email.js";
+import { emailConfig, isRealTransport } from "../../services/email.js";
 import { notifyAccountLocked, notifyPasswordChanged, notifyPasswordReset } from "../../services/notificationEvents.js";
 
 const router = Router();
@@ -157,14 +157,14 @@ router.post("/forgot-password", loginRateLimit, validate(forgotSchema), asyncHan
     user.resetPasswordToken = crypto.createHash("sha256").update(token).digest("hex");
     user.resetPasswordExpiresAt = new Date(Date.now() + 30 * 60_000);
     await user.save();
-    if (env.nodeEnv !== "production" && emailConfig().transport !== "smtp") {
+    if (env.nodeEnv !== "production" && !isRealTransport(emailConfig().transport)) {
       devResetUrl = `${env.clientUrl}/reset-password/${token}`;
       console.log(`[auth] outbox mode: password reset link for ${user.email}: ${devResetUrl}`);
     }
     await logAudit(req, { action: "auth.password_reset_requested", entityType: "User", entityId: user._id });
     notifyPasswordReset(user.toObject(), req, token);
   }
-  const smtp = emailConfig().transport === "smtp";
+  const smtp = isRealTransport(emailConfig().transport);
   res.json({
     data: {
       message: smtp

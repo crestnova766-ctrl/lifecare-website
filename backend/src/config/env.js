@@ -16,6 +16,15 @@ if (customerRequested && customerMissing.length) {
   console.warn(`[env] Patient portal requested but missing ${customerMissing.join(", ")}: the portal stays OFF.`);
 }
 const required = ["MONGO_URI", "JWT_SECRET"];
+
+// Email delivery: "outbox" (store only, default), "smtp", or "brevo" (Brevo HTTP API, works where SMTP ports are blocked).
+const transportWanted = String(process.env.EMAIL_TRANSPORT || "outbox").trim().toLowerCase();
+const brevoApiKey = (process.env.BREVO_API_KEY || "").trim();
+let emailTransport = isTest ? "outbox" : (["smtp", "brevo"].includes(transportWanted) ? transportWanted : "outbox");
+if (emailTransport === "brevo" && !brevoApiKey) {
+  console.warn("[env] EMAIL_TRANSPORT=brevo but BREVO_API_KEY is missing: emails stay in the Email log (outbox).");
+  emailTransport = "outbox";
+}
 const missing = required.filter((k) => !process.env[k]);
 if (missing.length && !isTest) {
   throw new Error(`Missing environment variables: ${missing.join(", ")} (copy backend/.env.example to backend/.env)`);
@@ -46,7 +55,8 @@ export const env = Object.freeze({
   // Email delivery. "outbox" (default) stores every email in the email log and sends nothing.
   // "smtp" sends staff emails through SMTP_*. Patients are never emailed (simulated only).
   email: Object.freeze({
-    transport: isTest ? "outbox" : (String(process.env.EMAIL_TRANSPORT || "outbox").trim().toLowerCase() === "smtp" ? "smtp" : "outbox"),
+    transport: emailTransport,
+    brevoApiKey,
     from: (process.env.EMAIL_FROM || "LifeCare <no-reply@lifecare.local>").trim(),
     redirectTo: (process.env.EMAIL_REDIRECT_TO || "").trim(),
     smtpHost: (process.env.SMTP_HOST || "").trim(),

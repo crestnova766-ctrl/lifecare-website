@@ -1,7 +1,7 @@
 // Email service: templates, the email log/queue (EmailMessage) and delivery.
 // Safety rules (enforced HERE, not at call sites):
 //  1. Patient messages are never handed to a transport: they are stored as "simulated".
-//  2. Default transport "outbox" stores emails and sends nothing. "smtp" is opt-in via backend/.env.
+//  2. Default transport "outbox" stores emails and sends nothing. "smtp" or "brevo" (HTTP API) is opt-in via env.
 //  3. Reserved demo domains (.test, .example, .invalid, .localhost, example.com/org/net) are never sent
 //     to directly; set EMAIL_REDIRECT_TO to deliver demo emails to one real inbox instead.
 //  4. Emails carrying a credential link (set-password / reset) are redacted once delivered, and
@@ -19,6 +19,11 @@ const RESERVED_DOMAIN = /(\.test|\.example|\.invalid|\.localhost|\.local)$|^(exa
 let smtpTransport = null;
 let testTransport = null; // tests inject nodemailer jsonTransport here
 let testConfig = null;
+let testBrevoFetch = null; // tests inject a fake fetch for the Brevo API
+
+export const REAL_TRANSPORTS = Object.freeze(["smtp", "brevo"]);
+export const isRealTransport = (t) => REAL_TRANSPORTS.includes(t);
+const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 
 // ---------- config ----------
 export function emailConfig() {
@@ -32,7 +37,7 @@ export function deliverySummary() {
     transport: c.transport,
     from: c.from,
     redirectTo: !!c.redirectTo,
-    smtpHost: c.transport === "smtp" ? (c.smtpHost || null) : null,
+    smtpHost: c.transport === "smtp" ? (c.smtpHost || null) : c.transport === "brevo" ? "api.brevo.com (Brevo email API)" : null,
   };
 }
 
@@ -40,6 +45,46 @@ export function deliverySummary() {
 export function setTestEmailTransport(transport, config = null) {
   testTransport = transport;
   testConfig = config;
+}
+
+export function setTestBrevoFetch(fn) {
+  testBrevoFetch = fn;
+}
+
+// "LifeCare <team@example.com>" -> { name: "LifeCare", email: "team@example.com" }
+export function parseAddress(from) {
+  const m = String(from || "").match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  return m ? { name: m[1].trim() || undefined, email: m[2].trim() } : { email: String(from || "").trim() };
+}
+
+// Brevo transactional email API (HTTPS, port 443). Throws on any non-2xx answer.
+async function sendViaBrevo(cfg, mail) {
+  const doFetch = testBrevoFetch || globalThis.fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const res = await doFetch(BREVO_URL, {
+      method: "POST",
+      headers: { "api-key": cfg.brevoApiKey, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: parseAddress(mail.from),
+        to: [{ email: mail.to }],
+        subject: mail.subject,
+        textContent: mail.text,
+        ...(mail.html ? { htmlContent: mail.html } : {}),
+      }),
+      signal: controller.signal,
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`Brevo ${res.status}: ${body.message || body.code || "request failed"}`);
+    return { messageId: body.messageId || null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function sendMail(cfg, mail) {
+  return cfg.transport === "brevo" ? sendViaBrevo(cfg, mail) : getTransport().sendMail(mail);
 }
 
 function getTransport() {
@@ -150,7 +195,7 @@ export async function enqueueEmail({ to, toUserId = null, patientId = null, audi
     Object.assign(doc, { status: "simulated", transport: "none", statusReason: "Message to a patient: saved, not sent" });
   } else if (!address) {
     Object.assign(doc, { status: "skipped", transport: "none", statusReason: "No email address on file" });
-  } else if (cfg.transport !== "smtp") {
+  } else if (!isRealTransport(cfg.transport)) {
     Object.assign(doc, { status: "logged", statusReason: "Practice mode: saved in the Email log, not sent" });
     if (sensitive && env.nodeEnv === "production") Object.assign(doc, redactLinks(doc));
   } else if (isReservedAddress(address) && !cfg.redirectTo) {
@@ -171,7 +216,7 @@ export async function deliverEmail(msg) {
     await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "simulated", transport: "none", statusReason: "Message to a patient: saved, not sent" }, $unset: { lockedAt: 1 } });
     return "simulated";
   }
-  if (cfg.transport !== "smtp") {
+  if (!isRealTransport(cfg.transport)) {
     await EmailMessage.updateOne({ _id: msg._id }, { $set: { status: "logged", transport: "outbox", statusReason: "Practice mode: saved in the Email log, not sent" }, $unset: { lockedAt: 1 } });
     return "logged";
   }
@@ -183,14 +228,14 @@ export async function deliverEmail(msg) {
   const deliveredTo = redirect || msg.to;
   const attempts = (msg.attempts || 0) + 1;
   try {
-    const info = await getTransport().sendMail({
+    const info = await sendMail(cfg, {
       from: cfg.from,
       to: deliveredTo,
       subject: redirect ? `[for ${msg.to}] ${msg.subject}` : msg.subject,
       text: msg.text,
       html: msg.html || undefined,
     });
-    const set = { status: "sent", transport: "smtp", sentAt: new Date(), attempts, deliveredTo, providerMessageId: info?.messageId || null, statusReason: redirect ? `Redirected to ${redirect}` : null };
+    const set = { status: "sent", transport: cfg.transport, sentAt: new Date(), attempts, deliveredTo, providerMessageId: info?.messageId || null, statusReason: redirect ? `Redirected to ${redirect}` : null };
     if (msg.sensitive) Object.assign(set, redactLinks(msg));
     await EmailMessage.updateOne({ _id: msg._id }, { $set: set, $unset: { lockedAt: 1, lastError: 1, nextAttemptAt: 1 } });
     return "sent";

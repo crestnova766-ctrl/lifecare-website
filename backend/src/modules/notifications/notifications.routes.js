@@ -248,7 +248,7 @@ router.post("/admin/test-email", admin, validate(testSchema), asyncHandler(async
     greeting: `Hello ${req.user.name},`,
     paragraphs: [
       "This is a test message from the LifeCare notification settings page.",
-      delivery.transport === "smtp" ? "If you can read this in your inbox, SMTP delivery works." : "Practice mode is on: this email was saved in the Email log and not sent.",
+      ["smtp", "brevo"].includes(delivery.transport) ? "If you can read this in your inbox, email delivery works." : "Practice mode is on: this email was saved in the Email log and not sent.",
     ],
     details: [["Transport", delivery.transport], ["From", delivery.from], ["Redirect", delivery.redirectTo ? "on" : "off"]],
   });
